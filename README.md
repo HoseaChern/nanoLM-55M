@@ -32,7 +32,7 @@ Decoder-only 语言模型的完整工程. `Plan.md` 是设计与验收依据, �
   - [3. 三分钟自检](#3-三分钟自检)
   - [4. 分阶段执行手册](#4-分阶段执行手册)
     - [4.1 M0 环境与预算标定(已完成)](#41-m0-环境与预算标定已完成)
-    - [4.2 M1 数据管线(未开始)](#42-m1-数据管线未开始)
+    - [4.2 M1 数据管线(已完成)](#42-m1-数据管线已完成)
     - [4.3 M2 模型模块与单元测试(未开始)](#43-m2-模型模块与单元测试未开始)
     - [4.4 M3 训练循环与逐位续训(未开始)](#44-m3-训练循环与逐位续训未开始)
     - [4.5 M4 学习率校准与预训练(未开始)](#45-m4-学习率校准与预训练未开始)
@@ -88,6 +88,15 @@ uv run --project ../.. python -m <模块> <参数>
 3. 记录产物写在 `data/`、`out/`、`experiments/` 下. `data/`、`out/` 与
    `experiments/run/` 被 `.gitignore` 忽略; `experiments/logs/` 是只读归档,
    入库. 归档规则见第 8 节.
+4. 若当前 shell 已 source ROS 2(本机 `PYTHONPATH` 含 `/opt/ros/jazzy`),
+   pytest 会自动加载 ROS 的插件, 并因该环境缺少 `lark` 而报错. 跑测试时加
+   `PYTHONPATH=` 前缀清空该变量:
+
+   ```bash
+   PYTHONPATH= uv run --project ../.. pytest tests -q
+   ```
+
+   训练与数据脚本不受影响, 不需要该前缀.
 
 目录结构(详细版见 `Plan.md` 第 10 章):
 
@@ -234,31 +243,98 @@ uv run --project ../.. python -m tools.bench_peak --out experiments/run/m0.json
 | 所需 MFU 大于 0.50       | 机器降频或其他进程占用 | 插电、关闭占用 GPU 的程序后重测                                                   |
 | `uv add` 报 429          | 镜像限流               | 等待后重试, 不要改用手工 `pip install`                                            |
 
-### 4.2 M1 数据管线(未开始)
+### 4.2 M1 数据管线(已完成)
 
 **目的**: 从 tinybrain 的 nano parquet 得到可随机访问、文档级无泄漏的
 训练与验证 token 流.
 
-**命令(待实现)**: `scripts/prepare.py` 将在本阶段编写.
+**命令**:
+
+第一步, 下载分词器与数据. GitHub 直连不通时, `tokenizer.json` 走 jsDelivr
+镜像; 数据集用项目环境临时加载 `modelscope`(`uvx` 走 PyPI 会绕开项目镜像源,
+因此改用 `uv run --with`):
 
 ```bash
-# 下载成品 parquet, 约 2.1 GB. 用 uvx 临时执行 CLI, 不装入根环境.
-uvx modelscope download --dataset caiwangzsnm/tinybrain-dataset \
-    pretrain_nano.parquet --local_dir data
+mkdir -p data/tokenizer
+curl -L -o data/tokenizer/tokenizer.json \
+    https://cdn.jsdelivr.net/gh/logitcai/tinybrain@main/tokenizer/tokenizer.json
 
-uv run --project ../.. python -m scripts.prepare \
-    --parquet data/pretrain_nano.parquet --out data/tokens
-uv run --project ../.. pytest tests/test_data.py -v
+uv run --project ../.. --with modelscope modelscope download \
+    --dataset caiwangzsnm/tinybrain-dataset pretrain_nano.parquet --local_dir data
 ```
 
-**预期输出**: 打印文档数(约 54 万)、训练与验证的 token 数、EOS 计数;
-四条记账恒等式全部通过; 验证集 token 占比为 1% 附近.
+预期文件: `data/tokenizer/tokenizer.json`(2.4 MB, SHA-256 以 `7968774e`
+开头)与 `data/pretrain_nano.parquet`(2.05 GB).
 
-**产物**: `data/tokens/train.bin`(uint16), `val.bin`, `block_order.npy`,
-`stats.json`(含 unigram 熵 $H_1$); `data/raw/MANIFEST.json`(SHA-256).
+第二步, 生成训练块:
 
-**关键点**: 文档以 EOS 拼接后按 1024 定长切块; 划分按文本哈希而非文件顺序;
-块序置换以 `seed + epoch` 生成并存盘, 使 `blocks_seen` 能唯一确定数据位置.
+```bash
+uv run --project ../.. python -m scripts.prepare \
+    --parquet data/pretrain_nano.parquet \
+    --tokenizer data/tokenizer/tokenizer.json \
+    --out data/tokens
+```
+
+```plaintext
+分词器: vocab=32768, eos_id=2
+数据: data/pretrain_nano.parquet (1.91 GiB)
+
+统计:
+  文档     train 535,177 / val 5,439
+  token    train 986,746,776 / val 9,955,930
+  块数     train 963,619 / val 9,722
+  残段     train 920 / val 602
+  验证占比 0.9989%
+  H1       11.806 bit/token
+  耗时     110.0 s
+
+记账恒等式: 通过
+```
+
+第三步, 跑测试:
+
+```bash
+PYTHONPATH= uv run --project ../.. pytest tests/test_data.py -v
+```
+
+预期: 8 项通过, 其中 `test_real_stats_satisfy_identities` 会重新读入
+`stats.json` 与两个 memmap 文件核对形状.
+
+**判读**:
+
+1. 记账恒等式: `963,619*1024 + 9,722*1024 + 920 + 602 = 996,702,706`,
+   等于两条流的 token 总和; EOS 计数等于文档数 540,616.
+2. 验证占比 0.9989%, 与 1% 的设计相差 0.0011 个百分点, 属于哈希划分的正常
+   波动(验证集 5,439 篇).
+3. $H_1 = 11.806$ bit/token 是"不看上下文"的最优预测, 与均匀分布的 15
+   bit/token 相比已经很低, 因此 M4 的验收以 $H_1$ 为参照, 不以 $\ln V$ 为参照.
+4. 切块后 train 的有效 token 为 $963{,}619 \times 1024 = 986.7$ M, 丢弃 920
+   token, 即 0.0001%.
+
+**产物**:
+
+| 文件 | 性质 | 内容 |
+| --- | --- | --- |
+| `data/tokens/train.bin` | 可变, 不入库 | 986.7 M token, uint16 |
+| `data/tokens/val.bin` | 可变, 不入库 | 9.96 M token, uint16 |
+| `data/tokens/block_order.npy` | 可变, 不入库 | 963,619 个块号的置换, int32 |
+| `data/tokens/stats.json` | 可变, 不入库 | 计数、哈希、$H_1$ |
+| `data/raw/MANIFEST.json` | 可变, 不入库 | 数据与分词器的 SHA-256 |
+| `experiments/logs/m1-2026-11-19.json` | 只读归档 | `stats.json` 的完成快照 |
+
+**说明**: 该分词器的 `tokenizer.json` 没有配置 decoder, 因此 `decode()` 的
+结果里空格显示为 `▁`, 中文呈现为逐字加空格. 这不影响训练, 只影响人工阅读;
+需要预览时把 `▁` 替换为空格即可. 抽查块 819677 与块 1 可见 EOS 恰好落在
+中文古籍与英文技术文档的交界处, 文档边界正确.
+
+**失败处理**:
+
+| 现象 | 原因 | 处理 |
+| --- | --- | --- |
+| `找不到 data/pretrain_nano.parquet` | 未下载 | 按本节第一步执行 |
+| `eos_id` 解析失败 | 换了分词器 | 检查 `tokenizer.json` 的 vocab 是否含 `</s>` |
+| 记账恒等式失败 | 写入被中断或参数改动 | 删除 `data/tokens` 后重跑, 不要手工修补 |
+| 验证占比偏离 1% 超过 0.1 个百分点 | `--val-percent` 被改 | 恢复默认值 1 |
 
 ### 4.3 M2 模型模块与单元测试(未开始)
 
@@ -397,6 +473,7 @@ M3 完成后的每夜流程, 与 `Plan.md` 11.10 节一致:
 | `out/` | 检查点与训练日志 | 否 |
 | `experiments/run/` | 当前运行输出: m0/m3/lr_sweep/训练日志 | 否 |
 | `experiments/logs/m0-2026-11-19.json` | M0 完成快照 | 是 |
+| `experiments/logs/m1-2026-11-19.json` | M1 数据统计快照 | 是 |
 | `experiments/logs/m3-<日期>.json` | 真实模型预算复核快照 | 是 |
 | `experiments/logs/lr_sweep-<日期>.json` | 学习率扫描快照 | 是 |
 | `experiments/logs/decisions.md` | 偏离计划的改动与原因 | 是 |
