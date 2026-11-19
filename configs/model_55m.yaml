@@ -1,0 +1,27 @@
+# 模型结构配置. 每个字段与计划书 3.1 节的表格一一对应.
+# 参数量由 3.2 节的闭式公式给出, 并由 tools/count_params.py 双路校验.
+
+# 词表: 与 tinybrain 的 SentencePiece BPE 一致 (32768 词).
+vocab_size: 32768
+
+# 宽度与深度. head_dim = d_model / n_heads = 512 / 8 = 64.
+d_model: 512
+n_layers: 12
+n_heads: 8
+
+# KV 头数. 等于 n_heads 时退化为标准 MHA, 这是主线选择 (见计划书 1.3).
+# 保留该字段是为了让 tools/count_params.py 的公式也能核对采用 GQA 的公开基线.
+n_kv_heads: 8
+
+# 前馈中间维. SwiGLU 的等参数量点为 8d/3 = 1365, 向上取 64 的整数倍得 1408.
+ffn_hidden: 1408
+
+# 上下文长度. 与 tinybrain 数据的打包块长一致, 见计划书 2.3 节.
+context_length: 1024
+
+# RoPE 基数与 RMSNorm 的 epsilon. eps 写在根号内, 仅作除零保护.
+rope_base: 10000.0
+rms_norm_eps: 1.0e-6
+
+# 输出层与嵌入共享权重, 省去一份 vocab_size x d_model 的参数.
+tie_embeddings: true

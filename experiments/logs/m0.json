@@ -1,0 +1,19 @@
+{
+  "timestamp": "2026-11-19T11:13:59.139399+00:00",
+  "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "torch": "2.11.0+cu128",
+  "cuda": "12.8",
+  "matmul_size": 4096,
+  "reps": 20,
+  "peak_tflops_median": 28.081502438641113,
+  "peak_tflops_max": 28.12572769863012,
+  "peak_mem_gib": 0.1016845703125,
+  "planned_peff_flops": 12700000000000.0,
+  "uv_lock_sha256": "186780f459ba78a1e48292b76a17776cb4e6ff0db280fbfd7f65844fbd8503a1",
+  "params": 55326720,
+  "c_tok_flops": 407457792,
+  "effective_batch_tokens": 98304,
+  "predicted_step_time_s": 3.153915809824252,
+  "predicted_tokens_per_s": 31168.872578586004,
+  "implied_mfu": 0.4522550040814185
+}
