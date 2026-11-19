@@ -1014,7 +1014,8 @@ $3\times10^{-3}$ 仍为最优, 保留该值并在报告中注明扫描上界未�
 
 1. `git status` 必须干净; 未提交的实验性改动先提交或 stash.
 2. `nvidia-smi` 记录起始显存与温度.
-3. 启动训练并 `tee` 到 `experiments/run/run_<日期>.log`.
+3. 启动训练并 `tee` 到 `experiments/run/run_<日期>_<时分>.log`; 该文件保存
+   终端输出与报错, 指标另见 `out/log.jsonl`.
 4. 结束时检查: 实际步数、检查点三件套齐全、loss 连续性、`peak_mem_gb`.
 5. 在 `experiments/logs/nightly.md` 追加一行: 日期、起止步、耗时、tok/s、
    验证损失、异常.

@@ -520,17 +520,20 @@ uv run --project ../.. python -m scripts.lr_sweep --steps 300
 
 # 2. 第一夜 (0 -> 6000)
 uv run --project ../.. python -m scripts.train \
-    --max-steps 6000 --checkpoint-every 250 --log-every 200 --eval-every 2000
+    --max-steps 6000 --checkpoint-every 250 --log-every 200 --eval-every 2000 \
+    2>&1 | tee experiments/run/run_$(date +%Y%m%d_%H%M).log
 
 # 3. 第二夜 (6000 -> 12000)
 uv run --project ../.. python -m scripts.train \
     --max-steps 12000 --resume latest \
-    --checkpoint-every 250 --log-every 200 --eval-every 2000
+    --checkpoint-every 250 --log-every 200 --eval-every 2000 \
+    2>&1 | tee experiments/run/run_$(date +%Y%m%d_%H%M).log
 
 # 4. 第三夜 (12000 -> 15274, 第 12220 步起进入 decay)
 uv run --project ../.. python -m scripts.train \
     --max-steps 15274 --resume latest \
-    --checkpoint-every 250 --log-every 200 --eval-every 2000
+    --checkpoint-every 250 --log-every 200 --eval-every 2000 \
+    2>&1 | tee experiments/run/run_$(date +%Y%m%d_%H%M).log
 ```
 
 **校准结果(2026-11-19)**:
@@ -639,9 +642,13 @@ macro-F1, 以及混淆矩阵.
 ```bash
 cd /home/changli/Documents/Python_project/DeepLearning/Transformer
 uv run --project ../.. python -m scripts.train \
-    --max-steps 6000 --checkpoint-every 250 \
-    2>&1 | tee experiments/run/run_$(date +%Y%m%d).log
+    --max-steps 6000 --checkpoint-every 250 --log-every 200 --eval-every 2000 \
+    2>&1 | tee experiments/run/run_$(date +%Y%m%d_%H%M).log
 ```
+
+行末的 `2>&1 | tee ...` 把标准错误并入标准输出, 同时打印到终端并写入
+`experiments/run/` 下的会话日志; 文件名带时分, 同一天多次启动不会互相覆盖.
+结构化指标另由脚本写入 `out/log.jsonl`.
 
 `--max-steps` 必须取 250 的整数倍, 否则退出时不会落在检查点边界. 启动后
 终端会打印 `总步数 15,274 | 本次运行至 6,000 步`; 若是续训, 还会打印
@@ -662,7 +669,8 @@ uv run --project ../.. python -m scripts.train \
 ```bash
 uv run --project ../.. python -m scripts.train \
     --max-steps 12000 --resume latest \
-    2>&1 | tee experiments/run/run_$(date +%Y%m%d).log
+    --checkpoint-every 250 --log-every 200 --eval-every 2000 \
+    2>&1 | tee experiments/run/run_$(date +%Y%m%d_%H%M).log
 ```
 
 - `--resume latest` 取 `out/` 下步数最大的 `ckpt_*.pt`; 也可写完整路径.
