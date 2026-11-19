@@ -576,12 +576,6 @@ uv run --project ../.. python -m scripts.train \
 不同会导致 `--resume latest` 找不到文件; 且 500 步的吞吐与权重数值无关.
 两种条件用同一种子与同一数据顺序, 比较仍然公平.
 
-**关于 M4 命令末尾的 `2>&1 | tee ...`**: 它把标准错误并入标准输出, 既打印
-到终端又写入 `experiments/run/` 下的当日终端日志, 用于事后排查异常(编译报错,
-OOM, 栈回溯). 训练的结构化指标另由脚本写入 `out/log.jsonl`, 两者不重复.
-M5 省略该行: 它只有 500 步、可随时重跑, 指标由 `summarize_run` 从
-`out/speed_*/log.jsonl` 读取.
-
 **微批对照的边界**: 受 8 GB 显存限制, 微批 8 及以上会 OOM(输出层 fp32
 logits), 因此本项目不做 12/16 的微批扫描; 该结论记录在
 `experiments/logs/decisions.md`.
