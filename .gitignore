@@ -1,0 +1,6 @@
+data/
+out/
+*.bin
+*.npy
+__pycache__/
+.ruff_cache/
