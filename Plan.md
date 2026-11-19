@@ -725,9 +725,9 @@ uv run --project ../.. python -m scripts.env_check
 uv run --project ../.. python -m scripts.prepare --parquet data/pretrain_nano.parquet --out data/tokens
 uv run --project ../.. python -m tools.count_params --config configs/model_55m.yaml
 uv run --project ../.. python -m tools.bench_peak --size 4096
-uv run --project ../.. python -m scripts.lr_sweep --config configs/train_wsd.yaml --steps 300
-uv run --project ../.. python -m scripts.train --config configs/train_wsd.yaml --resume out/last.pt
-uv run --project ../.. python -m scripts.train --config configs/train_wsd.yaml --max-steps 25000
+uv run --project ../.. python -m scripts.lr_sweep --steps 300
+uv run --project ../.. python -m scripts.train --resume latest
+uv run --project ../.. python -m scripts.train --max-steps 25000
 uv run --project ../.. python -m scripts.prepare_cls --dataset thucnews --out data/cls
 uv run --project ../.. python -m scripts.finetune_cls --ckpt out/best.pt --config configs/finetune_cls.yaml
 uv run --project ../.. python -m scripts.profile_step --config configs/train_wsd.yaml --steps 20
@@ -790,7 +790,8 @@ Transformer/
 ├── tools/
 │   ├── count_params.py
 │   ├── bench_peak.py
-│   └── summarize_run.py      # 训练日志汇总
+│   ├── summarize_run.py      # 训练日志汇总
+│   └── nightly_report.py     # 每夜记录行生成
 ├── experiments/
 │   ├── speed/
 │   ├── run/                  # 可变: m0.json, m3.json, lr_sweep.json, 训练日志
@@ -960,7 +961,9 @@ $3\times10^{-3}$ 仍为最优, 保留该值并在报告中注明扫描上界未�
 
 #### 11.6.3 stable 与 decay
 
-每 200 步记录训练损失, 每 2000 步在验证流上计算一次. 达到 1 B token, 或
+每 200 步记录训练损失, 每 2000 步在验证流上计算一次. 三个周期(日志 200,
+检查点 250, 验证 2000)均以 global_step 取模, 即绝对步数, 续训后不重置;
+三者的最小公倍数为 2000. 达到 1 B token, 或
 连续 2000 步验证损失改善小于 0.01, 则进入 decay; decay 占实际总步数的
 20%, 线性降到 $3\times10^{-4}$.
 
@@ -972,8 +975,9 @@ $3\times10^{-3}$ 仍为最优, 保留该值并在报告中注明扫描上界未�
 
 ### 11.7 M5 提速对照 (1 夜)
 
-从同一检查点出发, 四种条件各跑 500 步: eager 与 `torch.compile` 交叉
-batch 12 与 16. 每种条件记录平均 step time、tok/s、`peak_mem_gb` 与同期
+两种条件各跑 500 步: eager 与 `torch.compile`, 配置与种子相同. 微批 12 与
+16 在 8 GB 卡上会因输出层 fp32 logits 而 OOM(见 decisions.md), 因此不做
+微批扫描. 每种条件记录平均 step time、tok/s、`peak_mem_gb` 与同期
 验证损失.
 
 决策规则: 若编译使 500 步平均 step time 降低不足 5%, 或峰值显存超过

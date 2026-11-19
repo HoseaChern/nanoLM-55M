@@ -32,7 +32,6 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 from torch.optim import Optimizer
-from torch.optim.lr_scheduler import LambdaLR
 
 from src.data.blocks import TokenBlocks
 from src.train.config import TrainConfig
@@ -54,7 +53,7 @@ class Trainer:
         *,
         model: nn.Module,
         optimizer: Optimizer,
-        scheduler: LambdaLR,
+        scheduler: object,
         data: TokenBlocks,
         config: TrainConfig,
         device: torch.device,

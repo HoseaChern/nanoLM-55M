@@ -512,44 +512,67 @@ uv run --project ../.. python -m tools.summarize_run \
 
 **目的**: 确定峰值学习率, 并在 stable 阶段持续训练到 1-1.5 B token.
 
-**命令(待实现)**:
+**命令**:
 
 ```bash
-# 三点校准, 约 1 h
-uv run --project ../.. python -m scripts.lr_sweep \
-    --config configs/train_wsd.yaml --steps 300
-# 夜间训练: 每夜退到 250 的整数倍
+# 1. 学习率校准: 三种峰值, 各 300 步, 恒定段比较损失, 约 54 min
+uv run --project ../.. python -m scripts.lr_sweep --steps 300
+
+# 2. 第一夜 (0 -> 6000)
 uv run --project ../.. python -m scripts.train \
-    --config configs/train_wsd.yaml --max-steps 6750
-# 次日恢复
+    --max-steps 6000 --checkpoint-every 250 --log-every 200 --eval-every 2000
+
+# 3. 第二夜 (6000 -> 12000)
 uv run --project ../.. python -m scripts.train \
-    --config configs/train_wsd.yaml --resume out/last.pt --max-steps 13500
+    --max-steps 12000 --resume latest \
+    --checkpoint-every 250 --log-every 200 --eval-every 2000
+
+# 4. 第三夜 (12000 -> 15274, 第 12220 步起进入 decay)
+uv run --project ../.. python -m scripts.train \
+    --max-steps 15274 --resume latest \
+    --checkpoint-every 250 --log-every 200 --eval-every 2000
 ```
 
-**预期输出**: 三条学习率曲线写入 `experiments/run/lr_sweep.json`; 每 200 步
-一条训练损失, 每 2000 步一次验证损失; 固定 prompt 的生成从重复字符过渡到
-局部词组.
+**记录周期**: 日志每 200 步、验证每 2000 步、检查点每 250 步, 三者都以
+`global_step` 取模, 即**绝对步数**, 与"本次运行的第几步"无关. 因此续训后
+周期不会重置; 200、250、2000 的最小公倍数是 2000, 三者每 2000 步同时发生
+一次, 该处的日志行与检查点一一对应.
+
+**预期输出**: `experiments/run/lr_sweep.json` 给出三组损失与选定学习率;
+`out/log.jsonl` 每 200 步一行; `out/ckpt_*.pt` 保留最近 3 份.
 
 **验收**: 验证损失比 `stats.json` 中的 $H_1$ 低至少 0.5 bit/token; stable
 段整体下降; 恢复后前 20 步与上一夜末 20 步的平均损失相差小于 0.02.
 
 ### 4.6 M5 提速对照(未开始)
 
-**目的**: 用 500 步的平均值判断编译与微批是否值得启用.
+**目的**: 在相同配置与相同初始权重下, 比较 eager 与 `torch.compile` 的
+500 步平均吞吐与显存.
 
-**命令(待实现)**:
+**命令**:
 
 ```bash
+# 两种条件都从头开始, 种子相同, 数据顺序相同
 uv run --project ../.. python -m scripts.train \
-    --config configs/train_wsd.yaml --resume out/last.pt --max-steps 500 --compile
+    --max-steps 500 --checkpoint-every 1000 --log-every 50 --out out/speed_eager
 uv run --project ../.. python -m scripts.train \
-    --config configs/train_wsd.yaml --resume out/last.pt --max-steps 500
+    --max-steps 500 --checkpoint-every 1000 --log-every 50 --out out/speed_compile --compile
 ```
 
-**预期输出**: `experiments/speed/*.json` 记录四种条件的 step time、tok/s、
-显存峰值与同期验证损失.
+为什么从头开始而不是从检查点恢复: 恢复时检查点会核对训练配置, 而 `--out`
+不同会导致 `--resume latest` 找不到文件; 且 500 步的吞吐与权重数值无关.
+两种条件用同一种子与同一数据顺序, 比较仍然公平.
 
-**判定**: 编译使平均 step time 降低不足 5%, 或峰值显存超过 6.5 GB, 则不启用.
+**微批对照的边界**: 受 8 GB 显存限制, 微批 8 及以上会 OOM(输出层 fp32
+logits), 因此本项目不做 12/16 的微批扫描; 该结论记录在
+`experiments/logs/decisions.md`.
+
+**预期输出**: `out/speed_eager/log.jsonl` 与 `out/speed_compile/log.jsonl`;
+用 `tools/summarize_run.py` 汇总为 `experiments/speed/eager.json` 与
+`compile.json`.
+
+**判定**: 编译使 500 步平均 step time 降低不足 5%, 或峰值显存超过 6.5 GB,
+则不启用.
 
 ### 4.7 M6 分类微调(未开始)
 
@@ -671,11 +694,26 @@ decay 的起点由 `total_steps - int(total_steps * 0.2) = 15,274 - 3,054 = 12,2
 
 ### 5.9 每夜记录
 
-在 `experiments/logs/nightly.md` 追加一行:
+每夜结束后用工具生成记录行, 不手工抄写:
 
-```plaintext
-| 日期 | 起止步 | 耗时 h | tok/s | 验证损失 | 异常 |
+```bash
+uv run --project ../.. python -m tools.nightly_report \
+    --log out/log.jsonl --from-step 6001 --to-step 12000 --append
 ```
+
+工具从 JSONL 直接计算行内六列, 并打印明细:
+
+| 列 | 来源 |
+| --- | --- |
+| 日期 | `--date`, 默认当天 |
+| 起止步 | `--from-step` / `--to-step`, 默认日志首末步 |
+| 耗时 h | 步内 `step_time_s` 求和 |
+| tok/s | `tokens_per_s` 中位数 |
+| 验证损失 | 区间内最后一条 `val_loss`; 未开启评估时为 `-` |
+| 异常 | 非有限损失、梯度峰值大于 10、以及 `--note` 的内容 |
+
+`--append` 写入 `experiments/logs/nightly.md`; 首次写入会自动补表头. 不加
+`--append` 时只打印, 便于先核对.
 
 ## 6. 产物与记录文件
 

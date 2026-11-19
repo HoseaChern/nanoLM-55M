@@ -60,3 +60,15 @@ def build_scheduler(
     """
     lambda_fn = lambda step: wsd_factor(step, total_steps, warmup_steps, decay_ratio, final_ratio)  # noqa: E731
     return LambdaLR(optimizer, lr_lambda=lambda_fn)
+
+
+def build_warmup_constant(optimizer: Optimizer, warmup_steps: int) -> LambdaLR:
+    """短程校准用的调度: 线性升温后保持恒定.
+
+    校准只跑数百步, 短于正式训练的 warmup; 若沿用 WSD, 三组学习率都到不了
+    峰值, 比较将失去意义. 这里的 lambda 从第 0 步的 $1/W$ 线性升到 1, 之后
+    一直保持 1, 因此每组在相同步数内到达各自峰值.
+    """
+    if warmup_steps <= 0:
+        raise ValueError("warmup_steps 必须为正")
+    return LambdaLR(optimizer, lr_lambda=lambda step: min(1.0, (step + 1) / warmup_steps))
