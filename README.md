@@ -33,7 +33,7 @@ Decoder-only 语言模型的完整工程. `Plan.md` 是设计与验收依据, �
   - [4. 分阶段执行手册](#4-分阶段执行手册)
     - [4.1 M0 环境与预算标定(已完成)](#41-m0-环境与预算标定已完成)
     - [4.2 M1 数据管线(已完成)](#42-m1-数据管线已完成)
-    - [4.3 M2 模型模块与单元测试(未开始)](#43-m2-模型模块与单元测试未开始)
+    - [4.3 M2 模型模块与单元测试(已完成)](#43-m2-模型模块与单元测试已完成)
     - [4.4 M3 训练循环与逐位续训(未开始)](#44-m3-训练循环与逐位续训未开始)
     - [4.5 M4 学习率校准与预训练(未开始)](#45-m4-学习率校准与预训练未开始)
     - [4.6 M5 提速对照(未开始)](#46-m5-提速对照未开始)
@@ -336,22 +336,84 @@ PYTHONPATH= uv run --project ../.. pytest tests/test_data.py -v
 | 记账恒等式失败 | 写入被中断或参数改动 | 删除 `data/tokens` 后重跑, 不要手工修补 |
 | 验证占比偏离 1% 超过 0.1 个百分点 | `--val-percent` 被改 | 恢复默认值 1 |
 
-### 4.3 M2 模型模块与单元测试(未开始)
+### 4.3 M2 模型模块与单元测试(已完成)
 
-**目的**: 自底向上实现 3.10 节的七个模块, 每层先过测试再写下一层.
+**目的**: 自底向上实现计划书 3.10 节的七个模块, 每个模块先写测试再写实现.
+实现顺序固定为 `norm -> rope -> attention -> ffn -> block -> gpt`, 后一层只
+依赖前一层.
 
-**命令(待实现)**:
+**命令**:
 
 ```bash
-uv run --project ../.. pytest tests -v
+PYTHONPATH= uv run --project ../.. pytest tests -v
 uv run --project ../.. python -m tools.count_params
 ```
 
-**预期输出**: 7 项模块检查全绿; 参数计数仍为 55,326,720. 测试包含形状、
-RoPE 相对性($\langle R_m q, R_n k\rangle$ 只依赖 $m-n$)、因果掩码、
-SDPA 与手写实现的数值一致(相对误差小于 $10^{-5}$)、嵌入绑定.
+预期输出: 37 项测试通过; 参数计数输出 55,326,720.
 
-**产物**: `src/models/` 六个文件与 `tests/test_*.py`.
+**测试与公式的对应关系**:
+
+| 测试文件 | 覆盖的性质 |
+| --- | --- |
+| `tests/test_norm.py` | 形状不变; $\gamma=1$ 时 $\|y\|_2=\sqrt{d}$; $\gamma$ 梯度非零; bf16 输入输出同 dtype |
+| `tests/test_rope.py` | 位置 0 为恒等; 旋转保范数; $\langle R_m q,R_n k\rangle$ 只依赖 $m-n$; 单对维度的矩阵形式 |
+| `tests/test_attention.py` | SDPA 与手写 softmax 一致; 因果性(改未来不影响过去); QK-Norm 形状; 超长序列报错 |
+| `tests/test_block.py` | 子层置零后块退化为恒等映射(残差上无归一化); SwiGLU 数值与参数量 |
+| `tests/test_model.py` | 输出 $(B,T,V)$; loss 等于手写交叉熵; 嵌入绑定; 参数量; 初始化后激活不随深度爆炸 |
+
+**M2 实测**:
+
+| 项目 | 结果 |
+| --- | --- |
+| 测试 | 37 passed |
+| 参数量 | 55,326,720(与闭式公式一致) |
+| 初始化后激活均方根(首层 / 末层) | 0.0192 / 0.0212, 比值 1.10 |
+| torch | 2.11.0+cu128 |
+
+**判读**:
+
+1. 残差恒等测试把注意力和前馈替换为零函数, 若残差路径上有归一化, 输出会
+   变成 $\mathrm{norm}(x)$ 而不是 $x$; 该测试通过, 说明 Pre-LN 的雅可比
+   $I + J_f J_{LN}$ 中的恒等项确实保留.
+2. 参数量 55,326,720 与 `tools/count_params.py` 的闭式值逐位一致, 三条路径
+   (闭式公式、参数清单、真实模块) 相互印证.
+3. RoPE 的相对性测试固定 $m-n$ 遍历 20 个绝对位置, 分数散布小于 $10^{-5}$;
+   这是 8.1 节"RoPE 相似度结构"观察量的基础.
+4. 初始化比值 1.10 说明 $1/\sqrt{2L}$ 的残差缩放工作正常; 该系数是经验选择,
+   测试只排除"随深度爆炸"这一失效模式.
+
+**产物**:
+
+| 文件 | 性质 | 内容 |
+| --- | --- | --- |
+| `src/models/norm.py` | 入库 | RMSNorm, fp32 中间计算 |
+| `src/models/rope.py` | 入库 | fp32 位置表、`rotate` 与 `RoPE` 模块 |
+| `src/models/attention.py` | 入库 | QK-Norm + RoPE + SDPA, 含手写参照实现 |
+| `src/models/ffn.py` | 入库 | SwiGLU |
+| `src/models/block.py` | 入库 | Pre-LN 解码器块 |
+| `src/models/gpt.py` | 入库 | 配置、初始化、绑定嵌入、完整模型 |
+| `tests/test_*.py` | 入库 | 37 项单元测试 |
+| `experiments/logs/m2-2026-11-19.json` | 只读归档 | 参数量与初始化比值 |
+
+**实现约定**:
+
+1. 主线为**标准 MHA**, 因此 `configs/model_55m.yaml` 不设 `n_kv_heads`;
+   `tools/count_params.py` 仍支持 GQA, 用于核对采用 GQA 的公开基线.
+2. 归一化与旋转都在 fp32 下完成, 再降回输入 dtype; 这两处是 bf16 稳定性的
+   关键, 改动前先看 `src/models/norm.py` 与 `src/models/rope.py` 的注释.
+3. `CausalSelfAttention.forward(x, reference=True)` 走手写实现, 只用于测试
+   对照, 训练路径始终是 SDPA.
+4. 权重初始化: 线性层与嵌入取 $\mathcal{N}(0, 0.02)$, 残差分支的输出投影
+   乘 $1/\sqrt{2L}$; 顺序是"先初始化, 再绑定嵌入".
+
+**失败处理**:
+
+| 现象 | 原因 | 处理 |
+| --- | --- | --- |
+| `test_parameter_count_matches_closed_form` 失败 | 改了结构但未更新公式 | 用 `tools/count_params.py` 定位是哪个分量不一致 |
+| `test_causality_blocks_future_information` 失败 | 掩码写成非严格上三角, 或误用非因果 SDPA | 检查 `is_causal=True` 与 `reference_attention` 的 `triu(diagonal=1)` |
+| RoPE 相对性散布超标 | 旋转在 bf16 下完成 | 确认 `RoPE.forward` 里先 `x.float()` |
+| 初始化比值超过 2 | 残差缩放被移除 | 检查 `GPT._scale_residual_projections` |
 
 ### 4.4 M3 训练循环与逐位续训(未开始)
 
@@ -474,6 +536,7 @@ M3 完成后的每夜流程, 与 `Plan.md` 11.10 节一致:
 | `experiments/run/` | 当前运行输出: m0/m3/lr_sweep/训练日志 | 否 |
 | `experiments/logs/m0-2026-11-19.json` | M0 完成快照 | 是 |
 | `experiments/logs/m1-2026-11-19.json` | M1 数据统计快照 | 是 |
+| `experiments/logs/m2-2026-11-19.json` | M2 参数量与初始化快照 | 是 |
 | `experiments/logs/m3-<日期>.json` | 真实模型预算复核快照 | 是 |
 | `experiments/logs/lr_sweep-<日期>.json` | 学习率扫描快照 | 是 |
 | `experiments/logs/decisions.md` | 偏离计划的改动与原因 | 是 |

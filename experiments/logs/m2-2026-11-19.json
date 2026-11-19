@@ -1,0 +1,8 @@
+{
+  "params": 55326720,
+  "expected_params": 55326720,
+  "init_rms_first": 0.019241122528910637,
+  "init_rms_last": 0.021218938753008842,
+  "init_rms_ratio": 1.1027911038519946,
+  "torch": "2.11.0+cu128"
+}
