@@ -10,7 +10,10 @@ context_length: 1024
 grad_accum: 16
 
 # WSD 调度: 前 300 步线性升温到峰值, 末段 20% 线性衰减到峰值的 10%.
-lr_peak: 3.0e-3
+# 峰值由 M4 校准确定 (2026-11-19): 1e-3 的末 50 步损失 5.492, 2e-3 为 5.500,
+# 3e-3 为 5.696; 1e-3 的梯度峰值 8.5, 明显低于 2e-3 的 24.9.
+# 详见 experiments/logs/lr_sweep-2026-11-19.json.
+lr_peak: 1.0e-3
 lr_final_ratio: 0.1
 warmup_steps: 300
 decay_ratio: 0.2

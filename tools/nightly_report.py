@@ -128,8 +128,10 @@ def main(argv: list[str] | None = None) -> int:
     print(row)
     print("\n明细:")
     print(f"  步数 {detail['steps']}, 墙钟 {detail['wall_hours']:.2f} h, 吞吐 {detail['tok_per_s']:.0f} tok/s")
-    print(f"  损失 {detail['loss_first']:.4f} -> {detail['loss_last']:.4f}, "
-          f"显存峰值 {detail['peak_mem_gb']:.2f} GB, 梯度峰值 {detail['max_grad']:.2f}")
+    print(
+        f"  损失 {detail['loss_first']:.4f} -> {detail['loss_last']:.4f}, "
+        f"显存峰值 {detail['peak_mem_gb']:.2f} GB, 梯度峰值 {detail['max_grad']:.2f}"
+    )
 
     if args.append:
         if not args.path.exists():

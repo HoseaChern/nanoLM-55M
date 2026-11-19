@@ -1,0 +1,33 @@
+{
+  "steps": 300,
+  "sweep_warmup": 50,
+  "seed": 20261119,
+  "device": "cuda",
+  "results": [
+    {
+      "lr": 0.001,
+      "steps_run": 300,
+      "loss_last50": 5.492239532470703,
+      "loss_final": 5.458195209503174,
+      "grad_max": 8.514058113098145,
+      "diverged": false
+    },
+    {
+      "lr": 0.002,
+      "steps_run": 300,
+      "loss_last50": 5.499762306213379,
+      "loss_final": 5.45923376083374,
+      "grad_max": 24.923805236816406,
+      "diverged": false
+    },
+    {
+      "lr": 0.003,
+      "steps_run": 300,
+      "loss_last50": 5.696479053497314,
+      "loss_final": 5.671070098876953,
+      "grad_max": 12.390254974365234,
+      "diverged": false
+    }
+  ],
+  "chosen_lr": 0.001
+}
