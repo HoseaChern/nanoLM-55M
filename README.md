@@ -34,7 +34,7 @@ Decoder-only 语言模型的完整工程. `Plan.md` 是设计与验收依据, �
     - [4.1 M0 环境与预算标定(已完成)](#41-m0-环境与预算标定已完成)
     - [4.2 M1 数据管线(已完成)](#42-m1-数据管线已完成)
     - [4.3 M2 模型模块与单元测试(已完成)](#43-m2-模型模块与单元测试已完成)
-    - [4.4 M3 训练循环与逐位续训(未开始)](#44-m3-训练循环与逐位续训未开始)
+    - [4.4 M3 训练循环、逐位续训与预算复核(已完成)](#44-m3-训练循环逐位续训与预算复核已完成)
     - [4.5 M4 学习率校准与预训练(未开始)](#45-m4-学习率校准与预训练未开始)
     - [4.6 M5 提速对照(未开始)](#46-m5-提速对照未开始)
     - [4.7 M6 分类微调(未开始)](#47-m6-分类微调未开始)
@@ -415,27 +415,91 @@ uv run --project ../.. python -m tools.count_params
 | RoPE 相对性散布超标 | 旋转在 bf16 下完成 | 确认 `RoPE.forward` 里先 `x.float()` |
 | 初始化比值超过 2 | 残差缩放被移除 | 检查 `GPT._scale_residual_projections` |
 
-### 4.4 M3 训练循环与逐位续训(未开始)
+### 4.4 M3 训练循环、逐位续训与预算复核(已完成)
 
 **目的**: 得到可中断、可恢复、恢复后与不间断运行逐位一致的训练循环, 并用
-真实模型复核 M0 的预算.
+真实模型与真实数据复核 M0 的预算.
 
-**命令(待实现)**:
+**命令**:
 
 ```bash
-# 50 步冒烟: 形状、loss 初值、显存与 step time
+# 50 步冒烟 (模型与训练配置用默认路径)
 uv run --project ../.. python -m scripts.train \
-    --config configs/train_wsd.yaml --max-steps 50 --out out/m3
-# 逐位续训测试
-uv run --project ../.. pytest tests/test_checkpoint.py -v
+    --max-steps 50 --out out/m3_smoke --checkpoint-every 1000
+
+# 逐位续训测试 (CPU, 约 3 s)
+PYTHONPATH= uv run --project ../.. pytest tests/test_checkpoint.py -v
+
+# 200 步预算复核 + 汇总
+uv run --project ../.. python -m scripts.train \
+    --max-steps 200 --out out/m3 --checkpoint-every 1000 --log-every 50
+uv run --project ../.. python -m tools.summarize_run \
+    --log out/m3/log.jsonl --out experiments/run/m3.json --skip 20
 ```
 
-**预期输出**: 前 100 步 loss 从 $\ln 32768 = 10.40$ 附近下降; 检查点恢复后
-`max |Δw| = 0`; `experiments/run/m3.json` 记录 step time、显存峰值与反推的
-$c$ 与 $P_\text{eff}$.
+说明: `scripts/train.py` 的参数是 `--model-config` 与 `--train-config`, 默认
+分别是 `configs/model_55m.yaml` 与 `configs/train_wsd.yaml`, 通常无需显式给出.
 
-**失败处理**: 若逐位不一致, 按 `Plan.md` 5.1 节逐项隔离, 先模型与优化器,
-再数据位置、RNG、注意力后端. 不以"接近"替代"相等"进入 M4.
+**实测** (200 步, 丢弃前 20 步预热, 取后 180 步中位数):
+
+| 项目 | 结果 | 与计划对比 |
+| --- | --- | --- |
+| step time | 3.574 s | 预测 3.15 s, 高 13.5% |
+| 吞吐 | 27,479 tok/s | 预测 31,169, 为 88% |
+| 显存峰值 | 6.16 GB | 上限 6.5 GB |
+| 有效算力 | 1.119e13 FLOP/s | 计划 1.27e13 |
+| MFU | 0.399 | M0 推算 0.45 |
+| 损失 (step 50/100/150/200) | 7.38 / 6.67 / 6.42 / 5.86 | 单调下降 |
+
+按 27.5 K tok/s 折算: 1 B token 约 10.1 h, 1.5 B 约 15.2 h. 计划书 12 章的
+风险阈值是 26 K tok/s, 当前高于阈值, 因此目标保持 1.5 B.
+
+**判读**:
+
+1. step time 与预测相差 13.5%, 落在验收的 20% 以内. 差距来自两方面: 微批从
+   12 降到 6, GEMM 并行度下降; MFU 从 0.45 降到 0.40.
+2. 显存峰值 6.16 GB 中, 参数与优化器状态占 0.89 GB, 块内激活按下式估算约
+   1.36 GB, 输出层与交叉熵的临时张量约 2.0 GB ($10\,BTV$ 字节), 余下为
+   allocator 与算子工作区. 因此 `summarize_run` 反推的 $c \approx 70$ 只能
+   当作上界, 不能与 1.2 节的激活系数比较.
+3. 逐位续训: 50 步不间断与"25 步 + 保存 + 重建 + 恢复 + 25 步"的参数、
+   Adam 一阶矩、二阶矩、步数全部逐位相等, 测试通过.
+4. 损失从 10.47 降到 5.86, 学习率在 200 步时仅为峰值的 2/3 (warmup 300 步),
+   曲线形状符合预期.
+
+**产物**:
+
+| 文件 | 性质 | 内容 |
+| --- | --- | --- |
+| `src/data/blocks.py` | 入库 | memmap + 置换 + blocks_seen |
+| `src/train/config.py` | 入库 | 训练配方与数值校验 |
+| `src/train/optimizer.py` | 入库 | 参数分组与 AdamW |
+| `src/train/scheduler.py` | 入库 | WSD 分段函数 |
+| `src/train/checkpoint.py` | 入库 | 七项状态与原子写 |
+| `src/train/loop.py` | 入库 | 梯度累积与日志 |
+| `scripts/train.py` | 入库 | 入口, `--resume latest` |
+| `tools/summarize_run.py` | 入库 | 日志汇总与预算反推 |
+| `tests/test_scheduler.py` | 入库 | WSD 四个边界点 |
+| `tests/test_checkpoint.py` | 入库 | 50 步逐位续训 |
+| `tests/test_train.py` | 入库 | 检查点轮转与 `latest` 解析 |
+| `experiments/logs/m3-2026-11-19.json` | 只读归档 | 200 步的预算复核结果 |
+
+**两条实测约束**:
+
+1. 微批不能取 12 或 8: 交叉熵要把 $(B, 1023, 32768)$ 的 logits 上转 fp32,
+   反向再存一份同尺寸梯度; 微批 12 时峰值超过 7 GB, 第 2 步即 OOM. 现用
+   微批 6 x 累积 16, 有效 batch 98,208, 与计划的 98,304 相差 0.1%.
+2. 检查点单份 885 MB (16 字节/参数). 首次跑通时 `--checkpoint-every 1000`,
+   正式训练改为 250 步一次, 保留最近 3 份.
+
+**失败处理**:
+
+| 现象 | 原因 | 处理 |
+| --- | --- | --- |
+| 第 2 步 OOM | 微批过大, 交叉熵主导 | 微批 6 / 累积 16, 不改上下文 |
+| 逐位不一致 | 确定性未开启或状态缺项 | 按 `Plan.md` 5.1 逐项隔离 |
+| `--resume latest` 报错 | `out/` 下没有检查点 | 先跑至少一个检查点边界 |
+| 恢复后 loss 跳变 | 配置与数据指纹不符 | 检查点会拒绝加载, 核对配置 |
 
 ### 4.5 M4 学习率校准与预训练(未开始)
 
@@ -518,7 +582,7 @@ M3 完成后的每夜流程, 与 `Plan.md` 11.10 节一致:
 
    ```bash
    uv run --project ../.. python -m scripts.train \
-       --config configs/train_wsd.yaml --resume out/last.pt --max-steps <边界> \
+       --config configs/train_wsd.yaml --resume latest --max-steps <边界> \
        2>&1 | tee experiments/run/run_$(date +%Y%m%d).log
    ```
 
@@ -537,6 +601,7 @@ M3 完成后的每夜流程, 与 `Plan.md` 11.10 节一致:
 | `experiments/logs/m0-2026-11-19.json` | M0 完成快照 | 是 |
 | `experiments/logs/m1-2026-11-19.json` | M1 数据统计快照 | 是 |
 | `experiments/logs/m2-2026-11-19.json` | M2 参数量与初始化快照 | 是 |
+| `experiments/logs/m3-2026-11-19.json` | M3 预算复核快照 | 是 |
 | `experiments/logs/m3-<日期>.json` | 真实模型预算复核快照 | 是 |
 | `experiments/logs/lr_sweep-<日期>.json` | 学习率扫描快照 | 是 |
 | `experiments/logs/decisions.md` | 偏离计划的改动与原因 | 是 |

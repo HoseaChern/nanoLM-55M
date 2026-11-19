@@ -1,0 +1,182 @@
+"""训练入口: 装配配置、数据、模型与训练循环.
+
+用法见 README 4.4 节. 本文件只做装配, 不包含模型或训练步的实现.
+
+注意文件头的环境变量: CUBLAS 的 workspace 配置只在 CUDA 上下文创建之前生效,
+因此必须在 import torch 之前写入. 这也是本文件有几处 noqa 的原因.
+"""
+
+from __future__ import annotations
+
+import os
+
+# 先写环境变量, 再导入 torch (顺序不可交换)
+os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
+# 允许分配器使用可扩展段, 降低长序列 + 大词表下的显存碎片
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+
+# ruff: noqa: E402
+import argparse
+import sys
+from pathlib import Path
+
+import torch
+
+from src.data.blocks import TokenBlocks
+from src.models.gpt import GPT, ModelConfig
+from src.train.checkpoint import (
+    configure_determinism,
+    data_manifest,
+    load_checkpoint,
+    save_checkpoint,
+)
+from src.train.config import TrainConfig
+from src.train.loop import Trainer, TrainState
+from src.train.optimizer import build_optimizer
+from src.train.scheduler import build_scheduler
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="训练 55 M 参数 GPT")
+    parser.add_argument("--model-config", type=Path, default=Path("configs/model_55m.yaml"))
+    parser.add_argument("--train-config", type=Path, default=Path("configs/train_wsd.yaml"))
+    parser.add_argument("--data", type=Path, default=Path("data/tokens"))
+    parser.add_argument("--out", type=Path, default=Path("out"))
+    parser.add_argument("--max-steps", type=int, default=None, help="总步数上限; 默认按 tokens_target 换算")
+    parser.add_argument("--resume", default=None, help="检查点路径, 或 'latest' 表示 out/ 下最新的检查点")
+    parser.add_argument("--checkpoint-every", type=int, default=250)
+    parser.add_argument("--log-every", type=int, default=20)
+    parser.add_argument("--eval-every", type=int, default=0, help="每 N 步计算验证损失; 0 表示关闭")
+    parser.add_argument("--eval-batch-size", type=int, default=8)
+    parser.add_argument("--eval-batches", type=int, default=200, help="每次评估只取前 N 个验证批, 固定子集保证可比")
+    parser.add_argument("--compile", action="store_true", help="用 torch.compile 包装模型")
+    return parser.parse_args(argv)
+
+
+def resolve_resume(value: str | None, out_dir: Path) -> Path | None:
+    """把 --resume 的取值解析为具体路径.
+
+    支持 'latest': 取 out/ 下步数最大的 ckpt_*.pt. 这样无需额外维护 last.pt,
+    也就不会出现"副本与轮转文件不一致"的问题.
+    """
+    if value is None:
+        return None
+    if value != "latest":
+        return Path(value)
+
+    candidates = sorted(out_dir.glob("ckpt_*.pt"))
+    if not candidates:
+        raise SystemExit(f"{out_dir} 下没有 ckpt_*.pt")
+    return candidates[-1]
+
+
+def rotate_checkpoints(out_dir: Path, keep: int = 3) -> None:
+    """只保留最近 keep 个检查点, 按文件名中的步数排序."""
+    checkpoints = sorted(out_dir.glob("ckpt_*.pt"))
+    for stale in checkpoints[:-keep]:
+        stale.unlink()
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+    model_config = ModelConfig.from_yaml(args.model_config)
+    train_config = TrainConfig.from_yaml(args.train_config)
+    if train_config.context_length != model_config.context_length:
+        raise SystemExit("训练配置的 context_length 必须等于模型配置的 context_length")
+
+    # 确定性必须在构造模型之前开启, 否则初始化已经消耗了随机数
+    configure_determinism(train_config.seed)
+
+    data = TokenBlocks(args.data, split="train", seed=train_config.seed)
+    total_steps = train_config.total_steps()
+    max_steps = args.max_steps if args.max_steps is not None else total_steps
+
+    model = GPT(model_config).to(device)
+    optimizer = build_optimizer(model, train_config)
+    scheduler = build_scheduler(
+        optimizer,
+        total_steps=total_steps,
+        warmup_steps=train_config.warmup_steps,
+        decay_ratio=train_config.decay_ratio,
+        final_ratio=train_config.lr_final_ratio,
+    )
+    trainer = Trainer(
+        model=model,
+        optimizer=optimizer,
+        scheduler=scheduler,
+        data=data,
+        config=train_config,
+        device=device,
+        log_path=args.out / "log.jsonl",
+    )
+
+    resume_path = resolve_resume(args.resume, args.out)
+    if resume_path is not None:
+        restored = load_checkpoint(
+            resume_path,
+            model=model,
+            optimizer=optimizer,
+            scheduler=scheduler,
+            model_config=model_config,
+            train_config=train_config,
+        )
+        trainer.state = TrainState(
+            global_step=restored["global_step"],
+            blocks_seen=restored["blocks_seen"],
+        )
+        print(f"恢复自 {resume_path}: step={trainer.state.global_step}, blocks_seen={trainer.state.blocks_seen}")
+
+    if args.compile:
+        trainer.model = torch.compile(trainer.model)
+
+    manifest = data_manifest(args.data)
+    val_data = TokenBlocks(args.data, split="val") if args.eval_every else None
+
+    params = sum(parameter.numel() for parameter in model.parameters())
+    print(f"设备 {device} | 参数 {params:,} | 有效 batch {train_config.tokens_per_step:,} token/步")
+    print(f"总步数 {total_steps:,} | 本次运行至 {max_steps:,} 步")
+
+    if trainer.state.global_step >= max_steps:
+        print("已完成目标步数, 无需训练.")
+        return 0
+
+    while trainer.state.global_step < max_steps:
+        metrics = trainer.step()
+
+        if metrics["step"] % args.log_every == 0:
+            print(
+                f"step {metrics['step']:>6} | loss {metrics['loss']:.4f} | "
+                f"lr {metrics['lr']:.2e} | grad {metrics['grad_norm']:.2f} | "
+                f"{metrics['tokens_per_s']:.0f} tok/s"
+            )
+
+        if val_data is not None and metrics["step"] % args.eval_every == 0:
+            evaluation = trainer.evaluate(val_data, args.eval_batch_size, args.eval_batches)
+            print(
+                f"step {metrics['step']:>6} | val_loss {evaluation['val_loss']:.4f} "
+                f"({evaluation['val_bits_per_token']:.3f} bit/token)"
+            )
+            trainer.append_log({"step": metrics["step"], **evaluation})
+
+        if metrics["step"] % args.checkpoint_every == 0:
+            save_checkpoint(
+                args.out / f"ckpt_{metrics['step']:07d}.pt",
+                model=model,
+                optimizer=optimizer,
+                scheduler=scheduler,
+                global_step=trainer.state.global_step,
+                blocks_seen=trainer.state.blocks_seen,
+                model_config=model_config,
+                train_config=train_config,
+                data_meta=manifest,
+            )
+            rotate_checkpoints(args.out)
+
+    print(f"训练结束: step={trainer.state.global_step}, blocks_seen={trainer.state.blocks_seen}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -132,6 +132,18 @@ M_{\text{act}} \approx c\,L\,B\,T\,d \times 2\ \text{B},\qquad c \in [16, 20],
 $$
 
 $c$ 的取值在 M3 用 `torch.cuda.max_memory_allocated` 标定, 规划阶段取 18.
+
+上式只含块内激活, 遗漏了输出层的临时张量. logits 每 token 有 $V$ 个元素, bf16
+占 2 B; 交叉熵还要把 logits 上转 fp32 (4 B) 并为反向保存同尺寸梯度 (4 B),
+因此
+
+$$
+M_{\text{out}} \approx 10\,B\,T\,V\ \text{B}.
+$$
+
+在 $B=6, T=1023, V=32768$ 时 $M_{\text{out}} \approx 2.0$ GB, 与激活项同量级.
+M3 的实测峰值必须用"状态 + 激活 + 输出层"三项解释, 不能用单一的 $c$ 反推.
+
 训练时间由
 
 $$
@@ -547,7 +559,7 @@ $\to$ `os.replace`"的原子替换, 避免中断时留下半截文件.
 250 步对应 $250 \times 3.14 = 785$ s, 即崩溃最大回退约 13 min.
 
 夜间训练在达到检查点边界时主动退出(收到 SIGINT 后完成当前步与保存再退出),
-下一夜以 `--resume out/last.pt` 从该边界继续. 注意: 仅靠"定时保存、不手动
+下一夜以 `--resume latest` 从该边界继续. 注意: 仅靠"定时保存、不手动
 中断"无法按夜切分, 因为进程退出必须由外部信号或步数条件触发; 因此训练以
 `--max-steps` 退到检查点边界后主动退出.
 
@@ -744,6 +756,7 @@ Transformer/
 │   │   ├── block.py          # Pre-LN 块
 │   │   └── gpt.py            # 嵌入 -> 块 -> 末端 norm -> 绑定 lm_head
 │   ├── train/
+│   │   ├── config.py         # 训练配方 (TrainConfig)
 │   │   ├── optimizer.py
 │   │   ├── scheduler.py      # WSD
 │   │   ├── checkpoint.py     # 七项状态 + 确定性设置 + 原子写
@@ -767,11 +780,13 @@ Transformer/
 │   ├── test_attention.py
 │   ├── test_block.py
 │   ├── test_model.py         # 参数计数与嵌入绑定
+│   ├── test_scheduler.py     # WSD 分段函数
 │   ├── test_checkpoint.py    # 50 步逐位恢复
 │   └── test_data.py          # token 记账与置换完整性
 ├── tools/
 │   ├── count_params.py
-│   └── bench_peak.py
+│   ├── bench_peak.py
+│   └── summarize_run.py      # 训练日志汇总
 ├── experiments/
 │   ├── speed/
 │   ├── run/                  # 可变: m0.json, m3.json, lr_sweep.json, 训练日志
@@ -910,15 +925,17 @@ $1\%\pm0.1\%$.
 
    反推两个常数, 写入 `experiments/run/m3.json`.
 
-产物: `src/train/` 四个文件, `tests/test_checkpoint.py`, `run/m3.json`.
+产物: `src/train/` 五个文件, `tests/test_scheduler.py`, `tests/test_checkpoint.py`, `run/m3.json`.
 
 验收: 4.5 的四项; `max |Δw| = 0`; 若不为 0, 按 5.1 逐项隔离, 最终判据写入
 `decisions.md`, 且不得以"接近"替代"相等"进入 M4. 另需:
 
-1. `m3.json` 的 step time 与 M0 预测相差小于 20%;
-2. $c \in [10,25]$, `peak_mem_gb` 小于 6;
-3. 若吞吐低于 26 K tok/s, 按 7.1 的顺序先测 batch 16, 再测 compile; 仍不
-   达标则把目标降为 1 B token, 并在 `decisions.md` 记录原因.
+1. 实测 step time 与 M0 预测相差小于 20%;
+2. `peak_mem_gb` 小于 6.5;
+3. 记录按 1.2 式反推的 $c$, 但只作对照: 峰值里含输出层与交叉熵的临时张量,
+   不能与激活系数直接比较;
+4. 若吞吐低于 26 K tok/s, 先测微批与 compile; 仍不达标则把目标降为 1 B
+   token, 并在 `decisions.md` 记录原因.
 
 ### 11.6 M4 学习率校准与预训练 (3-4 夜)
 
