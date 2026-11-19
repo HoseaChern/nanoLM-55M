@@ -683,9 +683,13 @@ $p_v$ 为训练流中 token $v$ 的频率. 该值只需一次计数, 是"不看�
 `Transformer/` 加入导入路径.
 
 版本控制边界: 记录文件放在 `Transformer/.gitignore`, 内容为 `/data/`,
-`/out/`, `*.bin`, `*.npy`, `__pycache__/`, `.ruff_cache/`; 不修改根
-`.gitignore`. 前两条必须带前导斜杠: 否则 `data/` 会同时匹配 `src/data/`,
-使源码目录被忽略.
+`/out/`, `/experiments/run/`, `*.bin`, `*.npy`, `__pycache__/`,
+`.ruff_cache/`; 不修改根 `.gitignore`. 前三条必须带前导斜杠: 否则 `data/`
+会同时匹配 `src/data/`, 使源码目录被忽略.
+
+`experiments/` 分两区: `run/` 存可变输出(被忽略), `logs/` 存只读归档(入库).
+里程碑完成时, 把 `run/` 中的最终结果复制为 `logs/<名称>-<YYYY-MM-DD>.json`,
+之后不再改写; 新结果写新日期文件, 不覆盖旧文件.
 
 ### 9.2 配置
 
@@ -770,7 +774,8 @@ Transformer/
 │   └── bench_peak.py
 ├── experiments/
 │   ├── speed/
-│   └── logs/                 # m0.json, lr_sweep.json, nightly.md, decisions.md
+│   ├── run/                  # 可变: m0.json, m3.json, lr_sweep.json, 训练日志
+│   └── logs/                 # 归档: <名称>-<日期>.json, nightly.md, decisions.md
 ├── data/                     # 不进版本控制
 └── out/                      # 不进版本控制
 ```
@@ -793,7 +798,7 @@ Transformer/
 
 | 里程碑 | 内容               | 前置   | 主要产物                                  | 预计   |
 | ------ | ------------------ | ------ | ----------------------------------------- | ------ |
-| M0     | 环境与预算标定     | 无     | `m0.json`, `count_params.py`              | 0.5 夜 |
+| M0     | 环境与预算标定     | 无     | `run/m0.json`, `count_params.py`          | 0.5 夜 |
 | M1     | 数据管线           | M0     | `train.bin`, `val.bin`, `block_order.npy` | 0.5 夜 |
 | M2     | 模型模块与单测     | M0     | `src/models/`                             | 1 夜   |
 | M3     | 训练循环与预算复核 | M1, M2 | `src/train/`, `test_checkpoint.py`        | 1 夜   |
@@ -821,7 +826,7 @@ M5 与 M6 只依赖 M4, 二者可交换顺序; 其余严格串行.
    bf16 矩阵乘计时 20 次取中位数, 输出 TFLOPS. 该值是 7.1 中 MFU 的分母,
    并用于把 4.1 的 $P_{\text{eff}}$ 预测换算为 step time.
 
-产物: `experiments/logs/m0.json`, 字段为 `device`, `torch`,
+产物: `experiments/run/m0.json`, 字段为 `device`, `torch`,
 `peak_tflops`, `uv_lock_sha256`, `predicted_step_time`,
 `predicted_tokens_per_s`.
 
@@ -903,9 +908,9 @@ $1\%\pm0.1\%$.
    P_{\text{eff}} = C_{\text{tok}} \times \text{tok/s}
    $$
 
-   反推两个常数, 写入 `experiments/logs/m3.json`.
+   反推两个常数, 写入 `experiments/run/m3.json`.
 
-产物: `src/train/` 四个文件, `tests/test_checkpoint.py`, `m3.json`.
+产物: `src/train/` 四个文件, `tests/test_checkpoint.py`, `run/m3.json`.
 
 验收: 4.5 的四项; `max |Δw| = 0`; 若不为 0, 按 5.1 逐项隔离, 最终判据写入
 `decisions.md`, 且不得以"接近"替代"相等"进入 M4. 另需:
@@ -923,7 +928,7 @@ $1\%\pm0.1\%$.
 $\{1,2,3\}\times10^{-3}$. 取最后 50 步平均训练损失最小者写入
 `train_wsd.yaml`.
 
-验收: 三条曲线写入 `experiments/logs/lr_sweep.json` 与同名 png; 若
+验收: 三条曲线写入 `experiments/run/lr_sweep.json` 与同名 png; 若
 $3\times10^{-3}$ 仍为最优, 保留该值并在报告中注明扫描上界未闭合.
 
 #### 11.6.2 夜间训练协议
@@ -979,7 +984,7 @@ batch 12 与 16. 每种条件记录平均 step time、tok/s、`peak_mem_gb` 与�
 
 1. `git status` 必须干净; 未提交的实验性改动先提交或 stash.
 2. `nvidia-smi` 记录起始显存与温度.
-3. 启动训练并 `tee` 到 `experiments/logs/run_<日期>.log`.
+3. 启动训练并 `tee` 到 `experiments/run/run_<日期>.log`.
 4. 结束时检查: 实际步数、检查点三件套齐全、loss 连续性、`peak_mem_gb`.
 5. 在 `experiments/logs/nightly.md` 追加一行: 日期、起止步、耗时、tok/s、
    验证损失、异常.
@@ -992,6 +997,8 @@ batch 12 与 16. 每种条件记录平均 step time、tok/s、`peak_mem_gb` 与�
 3. 本计划书只在里程碑评审后修改; 修改须同步更新目录与相关交叉引用.
 4. 里程碑的验收命令必须可重复执行, 不接受"人眼确认"作为唯一证据(生成
    样例的人工判读除外, 该项须保存原文与日期).
+5. 归档区只读: `experiments/logs/` 中的文件生成后不再改写; 可变输出一律写
+   `experiments/run/`, 该目录不入库.
 
 ## 12. 风险与备选方案
 

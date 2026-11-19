@@ -1,0 +1,430 @@
+# Transformer: 55 M 参数 GPT 从零实现
+
+本目录是在单张 RTX 4060 Laptop(8 GB)上从零实现并训练一个 55 M 参数
+Decoder-only 语言模型的完整工程. `Plan.md` 是设计与验收依据, 本文件是
+**操作手册**: 每个阶段给出工作目录、命令、目的、预期输出与判读方法.
+
+当前进度:
+
+| 阶段 | 内容               | 状态   | 完成日期   |
+| ---- | ------------------ | ------ | ---------- |
+| M0   | 环境与预算标定     | 已完成 | 2026-11-19 |
+| M1   | 数据管线           | 未开始 | -          |
+| M2   | 模型模块与单元测试 | 未开始 | -          |
+| M3   | 训练循环与逐位续训 | 未开始 | -          |
+| M4   | 学习率校准与预训练 | 未开始 | -          |
+| M5   | 提速对照           | 未开始 | -          |
+| M6   | 分类微调           | 未开始 | -          |
+| M7   | 报告               | 未开始 | -          |
+
+维护约定: 每完成一个里程碑, 把上表的状态与日期改掉, 在该阶段小节末尾追加
+实测输出与偏差说明. 未完成阶段的命令标注为"待实现", 不要按未标注的命令
+判断工程已可用.
+
+## 目录
+
+<!-- omit in toc -->
+
+- [Transformer: 55 M 参数 GPT 从零实现](#transformer-55-m-参数-gpt-从零实现)
+  - [目录](#目录)
+  - [1. 项目概况](#1-项目概况)
+  - [2. 环境与运行约定](#2-环境与运行约定)
+  - [3. 三分钟自检](#3-三分钟自检)
+  - [4. 分阶段执行手册](#4-分阶段执行手册)
+    - [4.1 M0 环境与预算标定(已完成)](#41-m0-环境与预算标定已完成)
+    - [4.2 M1 数据管线(未开始)](#42-m1-数据管线未开始)
+    - [4.3 M2 模型模块与单元测试(未开始)](#43-m2-模型模块与单元测试未开始)
+    - [4.4 M3 训练循环与逐位续训(未开始)](#44-m3-训练循环与逐位续训未开始)
+    - [4.5 M4 学习率校准与预训练(未开始)](#45-m4-学习率校准与预训练未开始)
+    - [4.6 M5 提速对照(未开始)](#46-m5-提速对照未开始)
+    - [4.7 M6 分类微调(未开始)](#47-m6-分类微调未开始)
+    - [4.8 M7 报告(未开始)](#48-m7-报告未开始)
+  - [5. 每夜训练协议](#5-每夜训练协议)
+  - [6. 产物与记录文件](#6-产物与记录文件)
+  - [7. 常见问题](#7-常见问题)
+  - [8. 文档维护规则](#8-文档维护规则)
+
+## 1. 项目概况
+
+| 项目           | 取值                         | 依据                     |
+| -------------- | ---------------------------- | ------------------------ |
+| 参数量         | 55,326,720                   | `Plan.md` 3.2 节闭式公式 |
+| 隐藏维 / 层数  | 512 / 12                     | 1.2 节显存与 FLOPs 预算  |
+| 查询头 / KV 头 | 8 / 8(标准 MHA)              | 1.3 节                   |
+| 前馈中间维     | 1408                         | 3.7 节 SwiGLU 等参数量点 |
+| 上下文长度     | 1024                         | 3.1 节                   |
+| 词表           | 32768(tinybrain BPE)         | 2.2 节                   |
+| 有效 batch     | 98,304 token/步              | 4.1 节                   |
+| 数据           | tinybrain nano, 0.99 B token | 2.1 节                   |
+
+架构为 Pre-LN + RMSNorm + RoPE + QK-Norm + SwiGLU + 绑定嵌入, 与原始
+Transformer 解码器的对应关系见 `Plan.md` 1.3 节.
+
+## 2. 环境与运行约定
+
+工作区根目录 `/home/changli/Documents/Python_project` 本身就是一个 uv 工程,
+已包含 `pyproject.toml`、`uv.lock` 与 `.venv`, torch 按 cu128 安装.
+**本目录不新建工程**: 没有 `pyproject.toml`, 也没有独立的虚拟环境.
+
+首次使用(依赖改变时也要执行):
+
+```bash
+cd /home/changli/Documents/Python_project
+uv sync
+```
+
+所有命令都在本目录下执行, 并用 `uv run --project ../..` 指定根工程:
+
+```bash
+cd /home/changli/Documents/Python_project/DeepLearning/Transformer
+uv run --project ../.. python -m <模块> <参数>
+```
+
+三个约定:
+
+1. 必须 `cd` 到本目录. `python -m` 把当前目录放进 `sys.path`, `src` 才能被
+   当作包导入; 在仓库根目录直接运行脚本会报 `ModuleNotFoundError: src`.
+2. `--project ../..` 让 uv 使用根 `.venv`, 不创建第二个环境.
+3. 记录产物写在 `data/`、`out/`、`experiments/` 下. `data/`、`out/` 与
+   `experiments/run/` 被 `.gitignore` 忽略; `experiments/logs/` 是只读归档,
+   入库. 归档规则见第 8 节.
+
+目录结构(详细版见 `Plan.md` 第 10 章):
+
+```plaintext
+Transformer/
+├── Plan.md            设计与验收依据
+├── README.md          本文件
+├── configs/           模型与训练配置
+├── src/               data / models / train / eval
+├── scripts/           命令行入口, python -m scripts.<name>
+├── tools/             参数计数与峰值算力标定
+├── tests/             单元测试(随里程碑补充)
+├── experiments/run/   可变输出: m0.json, m3.json, 训练日志(不入库)
+├── experiments/logs/  只读归档: m0-2026-11-19.json, decisions.md
+├── data/              不进版本控制
+└── out/               不进版本控制
+```
+
+## 3. 三分钟自检
+
+确认环境、参数量与算力三项基本事实:
+
+```bash
+cd /home/changli/Documents/Python_project/DeepLearning/Transformer
+
+uv run --project ../.. python -m scripts.env_check
+uv run --project ../.. python -m tools.count_params --verify-vertex
+uv run --project ../.. python -m tools.bench_peak --out experiments/run/m0.json
+```
+
+三条命令分别回答: 能不能在本机训练、配置算出的参数量对不对、本机算力够不够
+支撑计划中的时间预算. M0 的详细判读见 4.1 节.
+
+## 4. 分阶段执行手册
+
+每个小节固定四段: 目的、命令、预期输出、产物与失败处理. 未开始的阶段其脚本
+尚未存在, 命令为设计稿, 不可执行.
+
+### 4.1 M0 环境与预算标定(已完成)
+
+**目的**: 把计划书中三个依赖硬件的量从假设变为实测, 避免在后面才发现
+torch 是 CPU 版本、参数量算错或时间预算不可达.
+
+**命令与预期输出**:
+
+第一步, 环境自检:
+
+```bash
+uv run --project ../.. python -m scripts.env_check
+```
+
+```plaintext
+设备信息:
+  GPU                 NVIDIA GeForce RTX 4060 Laptop GPU
+  torch               2.11.0+cu128
+  CUDA runtime        12.8
+  计算能力            8.9
+  显存(空闲/总量)     7.16 / 7.66 GiB
+
+检查项:
+  [OK] torch.cuda.is_available()
+  [OK] CUDA 版本号非空  (12.8)
+  [OK] 计算能力 >= 8.0  (8.9)
+  [OK] bf16 可用
+  [OK] 可见显存 >= 7 GiB  (7.16 / 7.66 GiB)
+
+结论: 环境满足 bf16 训练条件.
+```
+
+判读: 任一项为 `FAIL` 时脚本以非零状态退出, 先修环境, 不要继续.
+
+第二步, 参数计数:
+
+```bash
+uv run --project ../.. python -m tools.count_params --verify-vertex
+```
+
+```plaintext
+分量占比:
+  embedding      16,777,216   30.32%
+  attention      12,584,448   22.75%
+  swiglu         25,952,256   46.91%
+  norm               12,800    0.02%
+  总计           55,326,720
+
+结构: d_model=512, n_layers=12, n_heads=8, n_kv_heads=8, head_dim=64, ffn_hidden=1408
+单层参数: 3,212,416
+
+闭式公式: 55,326,720
+参数清单: 55,326,720
+
+[交叉验证] 公开基线: 公式 33,924,224 vs 实际 33,924,224 -> OK
+```
+
+判读: 脚本用两条独立路径算同一个数. "闭式公式"直接实现 `Plan.md` 3.2 节的
+公式; "参数清单"逐模块列出每个权重张量的形状后求和. 两数不等说明配置或公式
+之一写错, 脚本以非零状态退出. 最后一行用公开基线的实际参数量校验公式本身.
+
+第三步, 峰值算力:
+
+```bash
+uv run --project ../.. python -m tools.bench_peak --out experiments/run/m0.json
+```
+
+```plaintext
+矩阵乘: (4096, 4096) x (4096, 4096), bf16
+迭代: 20 次, 预热 200 次
+耗时中位数: 4.89 ms
+峰值算力:   28.1 TFLOPS (最大 28.1)
+显存峰值:   0.10 GiB
+
+按计划书 1.1 的 P_eff = 1.27e13 FLOP/s 推算:
+  参数量            55,326,720
+  每 token FLOPs    4.0746e+08
+  有效 batch        98,304 token/步
+  预测 step time    3.15 s
+  预测吞吐          31169 tok/s
+  所需 MFU          0.45
+  是否落在 [0.15, 0.5]: 是
+```
+
+判读: 峰值是"大矩阵乘的上界", 训练实际利用率只会更低. `所需 MFU` 等于
+计划有效算力除以实测峰值, 它回答"计划中的 31 K tok/s 需要多高的利用率".
+本机实测为 0.45, 在窗口内但偏高; 若 M3 的真实训练只达到 0.30, 则 1 B token
+需要约 12.5 h, 按 `Plan.md` 12 章风险表处理.
+
+预热次数不要改回 5: 笔记本 GPU 空闲时 SM 频率约 210 MHz, 30 ms 的预热只会
+测到 22.8 TFLOPS, 把峰值低估约 25%. 该结论记录在
+`experiments/logs/decisions.md`.
+
+**产物**:
+
+| 文件                            | 内容                                                                                       |
+| ------------------------------- | ------------------------------------------------------------------------------------------ |
+| `experiments/logs/m0.json`      | 设备、torch 版本、峰值 TFLOPS、根 `uv.lock` 哈希、$C_\text{tok}$、预测 step time、隐含 MFU |
+| `experiments/logs/decisions.md` | 预热次数的改动与影响面                                                                     |
+
+**失败处理**:
+
+| 现象                     | 原因                   | 处理                                                                              |
+| ------------------------ | ---------------------- | --------------------------------------------------------------------------------- |
+| `[FAIL] CUDA 版本号非空` | uv 解析到 CPU wheel    | 根目录 `uv sync --reinstall`, 仍失败则检查 `pyproject.toml` 的 `pytorch-cu128` 源 |
+| 闭式公式与清单不等       | 配置或公式笔误         | 先改到相等再训练, 不要跳过                                                        |
+| 所需 MFU 大于 0.50       | 机器降频或其他进程占用 | 插电、关闭占用 GPU 的程序后重测                                                   |
+| `uv add` 报 429          | 镜像限流               | 等待后重试, 不要改用手工 `pip install`                                            |
+
+### 4.2 M1 数据管线(未开始)
+
+**目的**: 从 tinybrain 的 nano parquet 得到可随机访问、文档级无泄漏的
+训练与验证 token 流.
+
+**命令(待实现)**: `scripts/prepare.py` 将在本阶段编写.
+
+```bash
+# 下载成品 parquet, 约 2.1 GB. 用 uvx 临时执行 CLI, 不装入根环境.
+uvx modelscope download --dataset caiwangzsnm/tinybrain-dataset \
+    pretrain_nano.parquet --local_dir data
+
+uv run --project ../.. python -m scripts.prepare \
+    --parquet data/pretrain_nano.parquet --out data/tokens
+uv run --project ../.. pytest tests/test_data.py -v
+```
+
+**预期输出**: 打印文档数(约 54 万)、训练与验证的 token 数、EOS 计数;
+四条记账恒等式全部通过; 验证集 token 占比为 1% 附近.
+
+**产物**: `data/tokens/train.bin`(uint16), `val.bin`, `block_order.npy`,
+`stats.json`(含 unigram 熵 $H_1$); `data/raw/MANIFEST.json`(SHA-256).
+
+**关键点**: 文档以 EOS 拼接后按 1024 定长切块; 划分按文本哈希而非文件顺序;
+块序置换以 `seed + epoch` 生成并存盘, 使 `blocks_seen` 能唯一确定数据位置.
+
+### 4.3 M2 模型模块与单元测试(未开始)
+
+**目的**: 自底向上实现 3.10 节的七个模块, 每层先过测试再写下一层.
+
+**命令(待实现)**:
+
+```bash
+uv run --project ../.. pytest tests -v
+uv run --project ../.. python -m tools.count_params
+```
+
+**预期输出**: 7 项模块检查全绿; 参数计数仍为 55,326,720. 测试包含形状、
+RoPE 相对性($\langle R_m q, R_n k\rangle$ 只依赖 $m-n$)、因果掩码、
+SDPA 与手写实现的数值一致(相对误差小于 $10^{-5}$)、嵌入绑定.
+
+**产物**: `src/models/` 六个文件与 `tests/test_*.py`.
+
+### 4.4 M3 训练循环与逐位续训(未开始)
+
+**目的**: 得到可中断、可恢复、恢复后与不间断运行逐位一致的训练循环, 并用
+真实模型复核 M0 的预算.
+
+**命令(待实现)**:
+
+```bash
+# 50 步冒烟: 形状、loss 初值、显存与 step time
+uv run --project ../.. python -m scripts.train \
+    --config configs/train_wsd.yaml --max-steps 50 --out out/m3
+# 逐位续训测试
+uv run --project ../.. pytest tests/test_checkpoint.py -v
+```
+
+**预期输出**: 前 100 步 loss 从 $\ln 32768 = 10.40$ 附近下降; 检查点恢复后
+`max |Δw| = 0`; `experiments/run/m3.json` 记录 step time、显存峰值与反推的
+$c$ 与 $P_\text{eff}$.
+
+**失败处理**: 若逐位不一致, 按 `Plan.md` 5.1 节逐项隔离, 先模型与优化器,
+再数据位置、RNG、注意力后端. 不以"接近"替代"相等"进入 M4.
+
+### 4.5 M4 学习率校准与预训练(未开始)
+
+**目的**: 确定峰值学习率, 并在 stable 阶段持续训练到 1-1.5 B token.
+
+**命令(待实现)**:
+
+```bash
+# 三点校准, 约 1 h
+uv run --project ../.. python -m scripts.lr_sweep \
+    --config configs/train_wsd.yaml --steps 300
+# 夜间训练: 每夜退到 250 的整数倍
+uv run --project ../.. python -m scripts.train \
+    --config configs/train_wsd.yaml --max-steps 6750
+# 次日恢复
+uv run --project ../.. python -m scripts.train \
+    --config configs/train_wsd.yaml --resume out/last.pt --max-steps 13500
+```
+
+**预期输出**: 三条学习率曲线写入 `experiments/run/lr_sweep.json`; 每 200 步
+一条训练损失, 每 2000 步一次验证损失; 固定 prompt 的生成从重复字符过渡到
+局部词组.
+
+**验收**: 验证损失比 `stats.json` 中的 $H_1$ 低至少 0.5 bit/token; stable
+段整体下降; 恢复后前 20 步与上一夜末 20 步的平均损失相差小于 0.02.
+
+### 4.6 M5 提速对照(未开始)
+
+**目的**: 用 500 步的平均值判断编译与微批是否值得启用.
+
+**命令(待实现)**:
+
+```bash
+uv run --project ../.. python -m scripts.train \
+    --config configs/train_wsd.yaml --resume out/last.pt --max-steps 500 --compile
+uv run --project ../.. python -m scripts.train \
+    --config configs/train_wsd.yaml --resume out/last.pt --max-steps 500
+```
+
+**预期输出**: `experiments/speed/*.json` 记录四种条件的 step time、tok/s、
+显存峰值与同期验证损失.
+
+**判定**: 编译使平均 step time 降低不足 5%, 或峰值显存超过 6.5 GB, 则不启用.
+
+### 4.7 M6 分类微调(未开始)
+
+**目的**: 用下游分类任务检验预训练表示是否可迁移, 并与两条基线对比.
+
+**命令(待实现)**:
+
+```bash
+uv run --project ../.. python -m scripts.prepare_cls --dataset thucnews --out data/cls
+uv run --project ../.. python -m scripts.finetune_cls \
+    --ckpt out/best.pt --config configs/finetune_cls.yaml
+uv run --project ../.. python -m scripts.finetune_lora \
+    --ckpt out/best.pt --config configs/finetune_cls.yaml
+```
+
+**预期输出**: 三条基线(随机初始化全参、冻结线性探针、预训练全参)的准确率与
+macro-F1, 以及混淆矩阵.
+
+**验收**: 主结果的 macro-F1 高于随机初始化基线, 且差距超过三个种子的标准差;
+测试集只用一次.
+
+### 4.8 M7 报告(未开始)
+
+**目的**: 把假设、公式、实现与结果整理成可复核的报告.
+
+**要求**: 必含 loss 曲线(叠加 $H_1$ 水平线)、学习率扫描、吞吐对照、
+混淆矩阵、注意力图与 RoPE 相对性; 必含根 `uv.lock` 哈希、数据 SHA-256、
+`m0.json` 与全部 `decisions.md` 条目.
+
+## 5. 每夜训练协议
+
+M3 完成后的每夜流程, 与 `Plan.md` 11.10 节一致:
+
+1. `git status` 干净; 未提交的实验改动先提交或 stash.
+2. `nvidia-smi` 记录起始显存与温度.
+3. 用 `--max-steps` 启动训练, 并用 `tee` 保存日志:
+
+   ```bash
+   uv run --project ../.. python -m scripts.train \
+       --config configs/train_wsd.yaml --resume out/last.pt --max-steps <边界> \
+       2>&1 | tee experiments/run/run_$(date +%Y%m%d).log
+   ```
+
+4. 结束时检查步数、检查点、loss 连续性与显存峰值.
+5. 在 `experiments/logs/nightly.md` 追加一行: 日期、起止步、耗时、tok/s、
+   验证损失、异常.
+
+## 6. 产物与记录文件
+
+| 路径 | 内容 | 是否入库 |
+| --- | --- | --- |
+| `data/raw/` | 原始 parquet 与 `MANIFEST.json` | 否 |
+| `data/tokens/` | `train.bin`, `val.bin`, `block_order.npy`, `stats.json` | 否 |
+| `out/` | 检查点与训练日志 | 否 |
+| `experiments/run/` | 当前运行输出: m0/m3/lr_sweep/训练日志 | 否 |
+| `experiments/logs/m0-2026-11-19.json` | M0 完成快照 | 是 |
+| `experiments/logs/m3-<日期>.json` | 真实模型预算复核快照 | 是 |
+| `experiments/logs/lr_sweep-<日期>.json` | 学习率扫描快照 | 是 |
+| `experiments/logs/decisions.md` | 偏离计划的改动与原因 | 是 |
+| `experiments/logs/nightly.md` | 每夜训练一行记录 | 是 |
+| `experiments/speed/` | 提速对照结果 | 是 |
+
+检查点体积按 `16N` 字节估算为 885 MB/份, 保留 3 份, 写入
+`/media/ssd_backup` 下的项目目录, 不放在仓库内.
+
+## 7. 常见问题
+
+| 现象                                         | 原因                                                 | 处理                             |
+| -------------------------------------------- | ---------------------------------------------------- | -------------------------------- |
+| `ModuleNotFoundError: No module named 'src'` | 未在本目录执行, 或用 `python scripts/x.py` 而非 `-m` | 按 2 节的两条约定执行            |
+| `uv run` 使用了错误的 Python                 | 漏掉 `--project ../..`                               | 补上该参数                       |
+| 显存不足                                     | 微批过大                                             | 微批 8、累积 12, 有效 batch 不变 |
+| 训练变慢                                     | GPU 降频或其他进程占用                               | 插电, `nvidia-smi` 查占用与频率  |
+| 训练恢复后 loss 跳变                         | 状态或数据位置未完全恢复                             | 按 `Plan.md` 5.1 逐项排查        |
+| 下载数据集被限流                             | ModelScope 限速                                      | 稍后重试, 或改用 mini 档子集     |
+
+## 8. 文档维护规则
+
+1. 每个里程碑完成时, 更新第 1 节的进度表, 并在对应小节追加"实测输出"与
+   "偏差说明"; 未通过验收不得把状态改为已完成.
+2. 命令、参数或产物发生变化时, 同步修改本文件与 `Plan.md`, 两者不能出现
+   不一致的命令.
+3. 偏离计划的决定先写入 `experiments/logs/decisions.md`, 再改文档.
+4. 本文件不记录临时调试过程; 临时记录放在 `/tmp`, 结论才入库.
+5. 归档规则: `experiments/run/` 只放可变输出并被 git 忽略; 里程碑完成时把
+   该阶段最终结果复制为 `experiments/logs/<名称>-<YYYY-MM-DD>.json`, 此后
+   不再改写. 新结果写新日期文件, 不覆盖旧文件.
