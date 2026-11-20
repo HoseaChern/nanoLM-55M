@@ -37,9 +37,9 @@ Decoder-only 语言模型的完整工程. `Plan.md` 是设计与验收依据, �
   - [4.6 M5 提速对照(未开始)](#46-m5-提速对照未开始)
   - [4.7 M6 分类微调(未开始)](#47-m6-分类微调未开始)
   - [4.8 M7 报告(未开始)](#48-m7-报告未开始)
-- [5. 暂停与重启预训练](#5-暂停与重启预训练)
+- [5. 训练会话管理](#5-训练会话管理)
   - [5.1 一夜的规模](#51-一夜的规模)
-  - [5.2 启动一夜](#52-启动一夜)
+  - [5.2 命令行参数](#52-命令行参数)
   - [5.3 如何暂停](#53-如何暂停)
   - [5.4 如何重启](#54-如何重启)
   - [5.5 恢复后的检查](#55-恢复后的检查)
@@ -550,6 +550,11 @@ uv run --project ../.. python -m scripts.train \
 下探. 结果已写入 `configs/train_wsd.yaml` 与
 `experiments/logs/lr_sweep-2026-11-19.json`.
 
+**参数与会话操作**: 各参数的含义与默认值见
+[5.2 命令行参数](#52-命令行参数); 周期语义、暂停与恢复见
+[5.3](#53-如何暂停) 至 [5.5](#55-恢复后的检查); 结束后的自动收集与关机见
+[5.10](#510-训练结束后的自动收集与关机可选).
+
 **记录周期**: 日志每 200 步、验证每 2000 步、检查点每 250 步, 三者都以
 `global_step` 取模, 即**绝对步数**, 与"本次运行的第几步"无关. 因此续训后
 周期不会重置; 200、250、2000 的最小公倍数是 2000, 三者每 2000 步同时发生
@@ -619,10 +624,11 @@ macro-F1, 以及混淆矩阵.
 混淆矩阵、注意力图与 RoPE 相对性; 必含根 `uv.lock` 哈希、数据 SHA-256、
 `m0.json` 与全部 `decisions.md` 条目.
 
-## 5. 暂停与重启预训练
+## 5. 训练会话管理
 
 训练按"步"推进, 检查点每 250 步写一次. 中断后只能回到最近一个检查点, 因此
-暂停与重启都围绕"步数边界"展开. 本节给出可直接照做的流程.
+暂停与重启都围绕"步数边界"展开. 启动命令见 4.5 节, 本节说明参数语义与
+会话行为.
 
 ### 5.1 一夜的规模
 
@@ -638,22 +644,30 @@ macro-F1, 以及混淆矩阵.
 | 检查点间隔 | 250 步, 约 15 min |
 | 单份检查点 | 885 MB, 保留 3 份 |
 
-### 5.2 启动一夜
+### 5.2 命令行参数
 
-```bash
-cd /home/changli/Documents/Python_project/DeepLearning/Transformer
-uv run --project ../.. python -m scripts.train \
-    --max-steps 6000 --checkpoint-every 250 --log-every 200 --eval-every 2000 \
-    2>&1 | tee experiments/run/run_$(date +%Y%m%d_%H%M).log
-```
+参数定义在 `scripts/train.py`, 完整列表可用 `python -m scripts.train --help`
+查看. 三个周期参数都以 `global_step` 取模, 即**绝对步数**, 续训后不重置.
 
-行末的 `2>&1 | tee ...` 把标准错误并入标准输出, 同时打印到终端并写入
-`experiments/run/` 下的会话日志; 文件名带时分, 同一天多次启动不会互相覆盖.
-结构化指标另由脚本写入 `out/log.jsonl`.
-
-`--max-steps` 必须取 250 的整数倍, 否则退出时不会落在检查点边界. 启动后
-终端会打印 `总步数 15,274 | 本次运行至 6,000 步`; 若是续训, 还会打印
-`恢复自 out/ckpt_XXXXXXX.pt: step=..., blocks_seen=...`.
+| 参数 | 默认 | 作用 | 行为 |
+| --- | --- | --- | --- |
+| `--model-config` | `configs/model_55m.yaml` | 模型结构 | 未知字段直接报错 |
+| `--train-config` | `configs/train_wsd.yaml` | 训练配方 | 未知字段与类型错误直接报错 |
+| `--data` | `data/tokens` | 块目录 | 读取 `stats.json` 与两个 memmap |
+| `--out` | `out` | 输出目录 | 写 `log.jsonl` 与 `ckpt_*.pt`, 保留 3 份 |
+| `--max-steps` | 由 `tokens_target` 换算 | 本次运行的目标步数 | 必须大于当前步数; 取 250 的倍数才会落在检查点边界 |
+| `--resume` | 无 | 恢复训练 | `latest` 取步数最大的检查点; 也可给完整路径; 加载前校验配置与数据指纹 |
+| `--checkpoint-every` | 250 | 检查点周期 | 按绝对步数; 到点先写完再继续 |
+| `--log-every` | 20 | 训练日志周期 | 正式训练用 200; 写入 `out/log.jsonl` |
+| `--eval-every` | 0 | 验证周期 | 0 表示关闭; 正式训练用 2000 |
+| `--eval-batch-size` | 8 | 验证微批 | 只影响评估显存 |
+| `--eval-batches` | 200 | 每次验证的批数上限 | 固定子集, 保证跨夜可比 |
+| `--compile` | 关 | `torch.compile` | 包住模型; 与检查点恢复兼容 |
+| `--collect` | 关 | 结束后收集 | 汇总本段日志并追加 `nightly.md` |
+| `--shutdown` | 关 | 结束后关机 | 隐含 `--collect`; 仅正常结束且到达目标时生效 |
+| `--shutdown-countdown` | 10 | 关机倒计时 | 期间可 `Ctrl-C` 取消 |
+| `--summary-skip` | 20 | 汇总丢弃步数 | 只影响汇总统计, 不影响训练 |
+| `--note` | 空 | 每夜记录备注 | 写入 `nightly.md` 的异常列 |
 
 ### 5.3 如何暂停
 
@@ -667,14 +681,10 @@ uv run --project ../.. python -m scripts.train \
 
 ### 5.4 如何重启
 
-```bash
-uv run --project ../.. python -m scripts.train \
-    --max-steps 12000 --resume latest \
-    --checkpoint-every 250 --log-every 200 --eval-every 2000 \
-    2>&1 | tee experiments/run/run_$(date +%Y%m%d_%H%M).log
-```
+在 4.5 节的命令基础上做两处改动: 把 `--max-steps` 设到本次目标边界, 并加
+`--resume latest`(或具体检查点路径).
 
-- `--resume latest` 取 `out/` 下步数最大的 `ckpt_*.pt`; 也可写完整路径.
+- `latest` 取 `out/` 下步数最大的 `ckpt_*.pt`.
 - 加载前会核对模型配置、训练配置与数据指纹. 任何一项不同都会直接拒绝,
   避免"形状恰好兼容但语义已变"的静默错误.
 - `--max-steps` 必须大于当前步数; 否则脚本打印"已完成目标步数"后退出.
@@ -692,12 +702,12 @@ uv run --project ../.. python -m scripts.train \
 
 | 夜 | 起止步 | 说明 |
 | --- | --- | --- |
-| 1 | 0 到 6,000 | stable 段, 学习率 3e-3 |
+| 1 | 0 到 6,000 | stable 段, 学习率 1e-3 |
 | 2 | 6,000 到 12,000 | stable 段 |
-| 3 | 12,000 到 15,274 | 第 12,220 步起进入 decay, 线性降到 3e-4 |
+| 3 | 12,000 到 15,274 | 第 12,220 步起进入 decay, 线性降到 1e-4 |
 
 decay 的起点由 `total_steps - int(total_steps * 0.2) = 15,274 - 3,054 = 12,220`
-给出. 第三夜开始前可用 `--eval-every 500` 观察验证损失, 决定是否提前进入.
+给出. 第三夜开始前可用更小的 `--eval-every` 观察验证损失, 决定是否提前进入.
 
 ### 5.7 不要中途改配置
 
@@ -712,6 +722,7 @@ decay 的起点由 `total_steps - int(total_steps * 0.2) = 15,274 - 3,054 = 12,2
 | `恢复自` 后 loss 跳变 | 数据或配置不一致 | 检查点已校验; 核对 `blocks_seen` 与 `data/tokens` 是否被替换 |
 | `--resume latest` 报"没有 ckpt" | `out/` 为空或换了目录 | 指定检查点路径, 或从头训练 |
 | 恢复被拒绝(配置不一致) | 中途改了配置 | 恢复原配置, 或另起目录 |
+| `--max-steps` 小于当前步数 | 目标已达成或写错 | 脚本直接退出; 改大边界 |
 | 训练被 kill 后检查点损坏 | 断电等极端情况 | 原子写只保证旧文件完整; 用上一篇检查点即可 |
 
 ### 5.9 每夜记录
@@ -735,24 +746,17 @@ uv run --project ../.. python -m tools.nightly_report \
 | 异常 | 非有限损失、梯度峰值大于 10、以及 `--note` 的内容 |
 
 `--append` 写入 `experiments/logs/nightly.md`; 首次写入会自动补表头. 不加
-`--append` 时只打印, 便于先核对.
+`--append` 时只打印, 便于先核对. 加上 `--collect` 后, 训练结束时会自动完成
+这两件事.
 
 ### 5.10 训练结束后的自动收集与关机(可选)
 
-在启动命令上加 `--shutdown`:
-
-```bash
-uv run --project ../.. python -m scripts.train \
-    --max-steps 12000 --resume latest --shutdown \
-    2>&1 | tee experiments/run/run_$(date +%Y%m%d_%H%M).log
-```
-
-训练正常跑完后依次执行:
+在 4.5 节的命令上加 `--shutdown`, 训练正常跑完后依次执行:
 
 1. 用 `tools/summarize_run.py` 汇总本段到
    `experiments/run/nightly_<日期>_<起>-<止>.json`;
 2. 用 `tools/nightly_report.py` 追加一行到 `experiments/logs/nightly.md`;
-3. 倒计时 10 秒后执行 `systemctl poweroff`.
+3. 倒计时后执行 `systemctl poweroff`.
 
 只收集数据不关机用 `--collect`; 两者都不加时行为与之前完全相同.
 
