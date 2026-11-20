@@ -109,9 +109,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model-config", type=Path, default=Path("configs/model_55m.yaml"))
     parser.add_argument("--train-config", type=Path, default=Path("configs/train_wsd.yaml"))
     parser.add_argument("--skip", type=int, default=20, help="丢弃前 N 步的预热段")
+    parser.add_argument("--from-step", type=int, default=None, help="只统计该步及之后")
+    parser.add_argument("--to-step", type=int, default=None, help="只统计该步及之前")
     args = parser.parse_args(argv)
 
     records = read_metrics(args.log)
+    if args.from_step is not None:
+        records = [record for record in records if record["step"] >= args.from_step]
+    if args.to_step is not None:
+        records = [record for record in records if record["step"] <= args.to_step]
     result = summarize(
         records,
         ModelConfig.from_yaml(args.model_config),
