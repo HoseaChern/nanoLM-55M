@@ -780,7 +780,6 @@ Transformer/
 │   ├── prepare_cls.py
 │   ├── lr_sweep.py
 │   ├── train.py
-│   ├── nightly.py            # 训练 -> 收集 -> 可选关机
 │   ├── finetune_cls.py
 │   ├── finetune_lora.py
 │   └── profile_step.py
@@ -1019,8 +1018,9 @@ $3\times10^{-3}$ 仍为最优, 保留该值并在报告中注明扫描上界未�
    终端输出与报错, 指标另见 `out/log.jsonl`.
 4. 结束时检查: 实际步数、检查点三件套齐全、loss 连续性、`peak_mem_gb`.
 5. 在 `experiments/logs/nightly.md` 追加一行: 日期、起止步、耗时、tok/s、
-   验证损失、异常. 第 5 步与关机可由 `scripts/nightly.py` 自动完成: 训练成功
-   且到达目标步数时先汇总、再追加记录、最后倒计时关机; 中断或失败不关机.
+   验证损失、异常. 第 5 步与关机由 `scripts/train.py` 的 `--collect` 与
+   `--shutdown` 完成: 训练正常结束且本段有进展时先汇总、再追加记录、最后
+   倒计时关机; 中断或失败不关机.
 
 ### 11.11 执行纪律与变更控制
 

@@ -17,7 +17,10 @@ os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 
 # ruff: noqa: E402
 import argparse
+import subprocess
 import sys
+import time
+from datetime import date
 from pathlib import Path
 
 import torch
@@ -34,6 +37,8 @@ from src.train.config import TrainConfig
 from src.train.loop import Trainer, TrainState
 from src.train.optimizer import build_optimizer
 from src.train.scheduler import build_scheduler
+from tools.nightly_report import main as nightly_report_main
+from tools.summarize_run import main as summarize_run_main
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -50,6 +55,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--eval-batch-size", type=int, default=8)
     parser.add_argument("--eval-batches", type=int, default=200, help="每次评估只取前 N 个验证批, 固定子集保证可比")
     parser.add_argument("--compile", action="store_true", help="用 torch.compile 包装模型")
+    parser.add_argument("--collect", action="store_true", help="训练正常结束后汇总本段日志并追加每夜记录")
+    parser.add_argument("--shutdown", action="store_true", help="训练正常结束后关机(隐含 --collect)")
+    parser.add_argument("--shutdown-countdown", type=int, default=10)
+    parser.add_argument("--summary-skip", type=int, default=20, help="汇总时丢弃的预热步数")
+    parser.add_argument("--note", default="", help="写入每夜记录的备注")
     return parser.parse_args(argv)
 
 
@@ -75,6 +85,71 @@ def rotate_checkpoints(out_dir: Path, keep: int = 3) -> None:
     checkpoints = sorted(out_dir.glob("ckpt_*.pt"))
     for stale in checkpoints[:-keep]:
         stale.unlink()
+
+
+def collect_session(args: argparse.Namespace, start_step: int, end_step: int) -> None:
+    """汇总本段日志并追加每夜记录.
+
+    两个工具都以模块入口调用, 与手动执行 `python -m tools.<name>` 等价;
+    汇总文件写到 experiments/run, 记录行追加到 experiments/logs/nightly.md.
+    """
+    if end_step <= start_step:
+        print("本段没有新的训练步, 跳过数据收集")
+        return
+
+    day = date.today().isoformat()
+    summary_path = Path("experiments/run") / f"nightly_{day}_{start_step + 1}-{end_step}.json"
+    summarize_run_main(
+        [
+            "--log",
+            str(args.out / "log.jsonl"),
+            "--from-step",
+            str(start_step + 1),
+            "--to-step",
+            str(end_step),
+            "--out",
+            str(summary_path),
+            "--skip",
+            str(args.summary_skip),
+        ]
+    )
+    report_args = [
+        "--log",
+        str(args.out / "log.jsonl"),
+        "--from-step",
+        str(start_step + 1),
+        "--to-step",
+        str(end_step),
+        "--date",
+        day,
+        "--append",
+    ]
+    if args.note:
+        report_args += ["--note", args.note]
+    nightly_report_main(report_args)
+
+
+def poweroff(countdown: int) -> bool:
+    """倒计时后关机; 返回是否真的执行了关机命令.
+
+    环境变量 SHUTDOWN_DRY_RUN=1 时只打印, 用于演练.
+    """
+    if os.environ.get("SHUTDOWN_DRY_RUN") == "1":
+        print("[dry-run] 跳过关机")
+        return False
+
+    print(f"{countdown} 秒后关机, 按 Ctrl-C 取消")
+    try:
+        for remaining in range(countdown, 0, -1):
+            print(f"  {remaining} ...", flush=True)
+            time.sleep(1)
+    except KeyboardInterrupt:
+        print("\n已取消关机")
+        return False
+
+    print("执行 systemctl poweroff")
+    subprocess.run(["systemctl", "poweroff"], check=False)
+    return True
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -142,39 +217,55 @@ def main(argv: list[str] | None = None) -> int:
         print("已完成目标步数, 无需训练.")
         return 0
 
-    while trainer.state.global_step < max_steps:
-        metrics = trainer.step()
+    start_step = trainer.state.global_step
+    try:
+        while trainer.state.global_step < max_steps:
+            metrics = trainer.step()
 
-        if metrics["step"] % args.log_every == 0:
-            print(
-                f"step {metrics['step']:>6} | loss {metrics['loss']:.4f} | "
-                f"lr {metrics['lr']:.2e} | grad {metrics['grad_norm']:.2f} | "
-                f"{metrics['tokens_per_s']:.0f} tok/s"
-            )
+            if metrics["step"] % args.log_every == 0:
+                print(
+                    f"step {metrics['step']:>6} | loss {metrics['loss']:.4f} | "
+                    f"lr {metrics['lr']:.2e} | grad {metrics['grad_norm']:.2f} | "
+                    f"{metrics['tokens_per_s']:.0f} tok/s"
+                )
 
-        if val_data is not None and metrics["step"] % args.eval_every == 0:
-            evaluation = trainer.evaluate(val_data, args.eval_batch_size, args.eval_batches)
-            print(
-                f"step {metrics['step']:>6} | val_loss {evaluation['val_loss']:.4f} "
-                f"({evaluation['val_bits_per_token']:.3f} bit/token)"
-            )
-            trainer.append_log({"step": metrics["step"], **evaluation})
+            if val_data is not None and metrics["step"] % args.eval_every == 0:
+                evaluation = trainer.evaluate(val_data, args.eval_batch_size, args.eval_batches)
+                print(
+                    f"step {metrics['step']:>6} | val_loss {evaluation['val_loss']:.4f} "
+                    f"({evaluation['val_bits_per_token']:.3f} bit/token)"
+                )
+                trainer.append_log({"step": metrics["step"], **evaluation})
 
-        if metrics["step"] % args.checkpoint_every == 0:
-            save_checkpoint(
-                args.out / f"ckpt_{metrics['step']:07d}.pt",
-                model=model,
-                optimizer=optimizer,
-                scheduler=scheduler,
-                global_step=trainer.state.global_step,
-                blocks_seen=trainer.state.blocks_seen,
-                model_config=model_config,
-                train_config=train_config,
-                data_meta=manifest,
-            )
-            rotate_checkpoints(args.out)
+            if metrics["step"] % args.checkpoint_every == 0:
+                save_checkpoint(
+                    args.out / f"ckpt_{metrics['step']:07d}.pt",
+                    model=model,
+                    optimizer=optimizer,
+                    scheduler=scheduler,
+                    global_step=trainer.state.global_step,
+                    blocks_seen=trainer.state.blocks_seen,
+                    model_config=model_config,
+                    train_config=train_config,
+                    data_meta=manifest,
+                )
+                rotate_checkpoints(args.out)
+    except KeyboardInterrupt:
+        print("\n训练被中断; 最近检查点仍可用, 不执行收集与关机.")
+        return 130
 
-    print(f"训练结束: step={trainer.state.global_step}, blocks_seen={trainer.state.blocks_seen}")
+    end_step = trainer.state.global_step
+    print(f"训练结束: step={end_step}, blocks_seen={trainer.state.blocks_seen}")
+
+    if args.collect or args.shutdown:
+        collect_session(args, start_step, end_step)
+
+    if args.shutdown:
+        if end_step >= max_steps:
+            poweroff(args.shutdown_countdown)
+        else:
+            print(f"未到达目标步数 ({end_step} < {max_steps}), 跳过关机")
+
     return 0
 
 

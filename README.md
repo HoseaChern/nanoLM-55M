@@ -47,7 +47,7 @@ Decoder-only 语言模型的完整工程. `Plan.md` 是设计与验收依据, �
   - [5.7 不要中途改配置](#57-不要中途改配置)
   - [5.8 常见故障](#58-常见故障)
   - [5.9 每夜记录](#59-每夜记录)
-  - [5.10 无人值守的一夜(可选)](#510-无人值守的一夜可选)
+  - [5.10 训练结束后的自动收集与关机(可选)](#510-训练结束后的自动收集与关机可选)
 - [6. 产物与记录文件](#6-产物与记录文件)
 - [7. 常见问题](#7-常见问题)
 - [8. 文档维护规则](#8-文档维护规则)
@@ -737,37 +737,33 @@ uv run --project ../.. python -m tools.nightly_report \
 `--append` 写入 `experiments/logs/nightly.md`; 首次写入会自动补表头. 不加
 `--append` 时只打印, 便于先核对.
 
-### 5.10 无人值守的一夜(可选)
+### 5.10 训练结束后的自动收集与关机(可选)
 
-不想在训练结束后手动汇总与关机时, 用 `scripts/nightly.py` 代替
-`scripts.train`:
+在启动命令上加 `--shutdown`:
 
 ```bash
-uv run --project ../.. python -m scripts.nightly \
-    --max-steps 12000 --resume auto --shutdown \
+uv run --project ../.. python -m scripts.train \
+    --max-steps 12000 --resume latest --shutdown \
     2>&1 | tee experiments/run/run_$(date +%Y%m%d_%H%M).log
 ```
 
-执行顺序:
+训练正常跑完后依次执行:
 
-1. 从 `out/log.jsonl` 读开跑前的最后一步;
-2. 以子进程运行训练, 参数与 5.2 节相同;
-3. 成功后用 `tools/summarize_run.py` 汇总本段到
+1. 用 `tools/summarize_run.py` 汇总本段到
    `experiments/run/nightly_<日期>_<起>-<止>.json`;
-4. 用 `tools/nightly_report.py` 追加一行到 `experiments/logs/nightly.md`;
-5. 若给了 `--shutdown` 且到达目标步数, 倒计时 10 秒后执行
-   `systemctl poweroff`.
+2. 用 `tools/nightly_report.py` 追加一行到 `experiments/logs/nightly.md`;
+3. 倒计时 10 秒后执行 `systemctl poweroff`.
+
+只收集数据不关机用 `--collect`; 两者都不加时行为与之前完全相同.
 
 安全约束:
 
-- 只有训练退出码为 0 **且** 到达 `--max-steps` 才关机; `Ctrl-C`、OOM、
-  提前退出都不会触发关机.
+- 只有训练循环正常结束, 且本段至少产生一步, 才会收集与关机; `Ctrl-C`
+  (退出码 130)、OOM、配置错误都不会关机.
 - 倒计时期间按 `Ctrl-C` 可取消关机.
-- 演练流程用 `NIGHTLY_DRY_RUN=1`, 会跳过关机但照常收集数据.
-- `--resume auto`: 有检查点就续训, 没有就从头开始, 第一夜与后续夜可用同一条
-  命令.
-- 关机依赖系统的 polkit 策略; 若要求 sudo, 该行会失败并打印错误, 训练产物
-  与记录不受影响.
+- `SHUTDOWN_DRY_RUN=1` 演练: 照常收集数据, 跳过关机.
+- 关机依赖系统的 polkit 策略; 若要求 sudo, `systemctl` 会失败并打印错误,
+  数据收集已经完成, 不受影响.
 
 ## 6. 产物与记录文件
 

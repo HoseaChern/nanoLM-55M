@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from scripts import train as train_module
 from scripts.train import resolve_resume, rotate_checkpoints
 
 
@@ -50,3 +51,50 @@ def test_rotate_checkpoints_keeps_newest(tmp_path: Path) -> None:
 
     remaining = sorted(path.name for path in tmp_path.glob("ckpt_*.pt"))
     assert remaining == ["ckpt_0000750.pt", "ckpt_0001000.pt", "ckpt_0001250.pt"]
+
+
+def test_poweroff_dry_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    """SHUTDOWN_DRY_RUN=1 时不执行 systemctl."""
+    calls: list[list[str]] = []
+    monkeypatch.setenv("SHUTDOWN_DRY_RUN", "1")
+    monkeypatch.setattr(train_module.subprocess, "run", lambda *args, **kwargs: calls.append(list(args[0])))
+
+    assert train_module.poweroff(countdown=1) is False
+    assert calls == []
+
+
+def test_poweroff_executes_systemctl(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[list[str]] = []
+    monkeypatch.delenv("SHUTDOWN_DRY_RUN", raising=False)
+    monkeypatch.setattr(train_module.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(train_module.subprocess, "run", lambda *args, **kwargs: calls.append(list(args[0])))
+
+    assert train_module.poweroff(countdown=2) is True
+    assert calls == [["systemctl", "poweroff"]]
+
+
+def test_collect_session_calls_both_tools(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """训练结束后依次调用汇总与记录工具, 并把区间传进去."""
+    args = train_module.parse_args(["--max-steps", "10", "--out", str(tmp_path)])
+    calls: list[tuple[str, list[str]]] = []
+    monkeypatch.setattr(train_module, "summarize_run_main", lambda argv: calls.append(("summary", list(argv))))
+    monkeypatch.setattr(train_module, "nightly_report_main", lambda argv: calls.append(("report", list(argv))))
+
+    train_module.collect_session(args, start_step=0, end_step=10)
+
+    assert [name for name, _ in calls] == ["summary", "report"]
+    summary_argv = calls[0][1]
+    assert summary_argv[summary_argv.index("--from-step") + 1] == "1"
+    assert summary_argv[summary_argv.index("--to-step") + 1] == "10"
+    assert "--append" in calls[1][1]
+
+
+def test_collect_session_skips_without_progress(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    args = train_module.parse_args(["--max-steps", "10", "--out", str(tmp_path)])
+    calls: list[str] = []
+    monkeypatch.setattr(train_module, "summarize_run_main", lambda argv: calls.append("summary"))
+    monkeypatch.setattr(train_module, "nightly_report_main", lambda argv: calls.append("report"))
+
+    train_module.collect_session(args, start_step=10, end_step=10)
+
+    assert calls == []
