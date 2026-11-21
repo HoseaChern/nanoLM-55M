@@ -26,6 +26,11 @@ from typing import Any
 from src.models.gpt import ModelConfig
 from src.train.config import TrainConfig
 
+# 每参数的状态字节: bf16 权重 2 + bf16 梯度 2 + fp32 主权重 4 + Adam 一阶/二阶 8
+STATE_BYTES_PER_PARAM = 16
+# 显存单位换算: 报告中用十进制 GB
+BYTES_PER_GB = 1e9
+
 
 def read_metrics(path: Path) -> list[dict[str, Any]]:
     """读取 JSONL 中带 step_time_s 的行; 评估行会被过滤掉."""
@@ -70,7 +75,7 @@ def summarize(
     p_eff = c_tok * median_tokens_per_s
 
     # 峰值显存减去参数/优化器状态 (16 字节/参数), 再除以单层的激活规模; 上界
-    activation_bytes = max(peak_mem_gb * 1e9 - 16 * params, 0.0)
+    activation_bytes = max(peak_mem_gb * BYTES_PER_GB - STATE_BYTES_PER_PARAM * params, 0.0)
     c_estimate = activation_bytes / (
         2 * model_config.n_layers * train_config.batch_size * seq_len * model_config.d_model
     )

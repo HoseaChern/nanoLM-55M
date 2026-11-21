@@ -36,6 +36,9 @@ from torch.optim import Optimizer
 from src.data.blocks import TokenBlocks
 from src.train.config import TrainConfig
 
+# 显存单位换算: 报告中用十进制 GB
+BYTES_PER_GB = 1e9
+
 
 @dataclass
 class TrainState:
@@ -115,7 +118,7 @@ class Trainer:
             "tokens": self.config.tokens_per_step,
             "step_time_s": step_time,
             "tokens_per_s": self.config.tokens_per_step / step_time,
-            "peak_mem_gb": torch.cuda.max_memory_allocated() / 1e9 if self._autocast_enabled else 0.0,
+            "peak_mem_gb": torch.cuda.max_memory_allocated() / BYTES_PER_GB if self._autocast_enabled else 0.0,
         }
 
         if self.log_path is not None:

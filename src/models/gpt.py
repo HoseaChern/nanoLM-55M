@@ -28,6 +28,9 @@ from torch import nn
 from src.models.block import DecoderBlock
 from src.models.norm import RMSNorm
 
+# 初始化尺度, 与公开基线 [1] 的 initializer_range 一致 (计划书 3.9 节)
+INIT_STD = 0.02
+
 
 @dataclass(frozen=True)
 class ModelConfig:
@@ -106,7 +109,7 @@ class GPT(nn.Module):
         RMSNorm 的 gamma 由模块自身初始化为一, 不在此处理.
         """
         if isinstance(module, (nn.Linear, nn.Embedding)):
-            nn.init.normal_(module.weight, mean=0.0, std=0.02)
+            nn.init.normal_(module.weight, mean=0.0, std=INIT_STD)
 
     def _scale_residual_projections(self) -> None:
         """把残差分支的输出投影乘 $1/\\sqrt{2L}$.

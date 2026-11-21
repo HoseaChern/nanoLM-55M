@@ -25,6 +25,11 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+# 异常判定阈值: 损失超出 [0, LOSS_SANE_MAX) 视为异常, 梯度峰值超过
+# GRAD_ALERT 时在记录里提示. 两者只影响标注, 不影响训练.
+LOSS_SANE_MAX = 100.0
+GRAD_ALERT = 10.0
+
 
 def read_records(path: Path) -> list[dict[str, Any]]:
     """读取 JSONL; 只保留含 step_time_s 的训练步, 评估行单独收集."""
@@ -65,13 +70,13 @@ def build_row(
     val_text = f"{in_range_val[-1]['val_loss']:.4f}" if in_range_val else "-"
 
     losses = [record["loss"] for record in records]
-    bad_losses = sum(1 for loss in losses if not (0.0 <= loss < 100.0))
+    bad_losses = sum(1 for loss in losses if not (0.0 <= loss < LOSS_SANE_MAX))
     max_grad = max(record["grad_norm"] for record in records)
 
     anomaly_parts = []
     if bad_losses:
         anomaly_parts.append(f"损失异常 {bad_losses} 次")
-    if max_grad > 10.0:
+    if max_grad > GRAD_ALERT:
         anomaly_parts.append(f"梯度峰值 {max_grad:.1f}")
     if note:
         anomaly_parts.append(note)

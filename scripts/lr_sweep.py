@@ -44,6 +44,10 @@ from src.train.loop import Trainer
 from src.train.optimizer import build_optimizer
 from src.train.scheduler import build_warmup_constant
 
+# 判据: 取最后 TAIL_WINDOW 步的平均损失; 损失超过 DIVERGENCE_LOSS 视为发散.
+TAIL_WINDOW = 50
+DIVERGENCE_LOSS = 100.0
+
 
 def run_one(
     model_config: ModelConfig,
@@ -82,11 +86,11 @@ def run_one(
         metrics = trainer.step()
         losses.append(metrics["loss"])
         grad_norms.append(metrics["grad_norm"])
-        if not math.isfinite(metrics["loss"]) or metrics["loss"] > 100.0:
+        if not math.isfinite(metrics["loss"]) or metrics["loss"] > DIVERGENCE_LOSS:
             diverged = True
             break
 
-    tail = losses[-50:] if len(losses) >= 50 else losses
+    tail = losses[-TAIL_WINDOW:] if len(losses) >= TAIL_WINDOW else losses
     return {
         "lr": lr,
         "steps_run": len(losses),

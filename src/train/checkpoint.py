@@ -39,6 +39,19 @@ from torch.optim.lr_scheduler import LambdaLR
 from src.models.gpt import ModelConfig
 from src.train.config import TrainConfig
 
+# 检查点的命名与轮转策略 (计划书 5.2 节). 步数补零到固定宽度, 使文件名的
+# 字典序与步数顺序一致; 轮转份数决定可回退的深度.
+CHECKPOINT_GLOB = "ckpt_*.pt"
+CHECKPOINT_STEP_WIDTH = 7
+KEEP_LAST_CHECKPOINTS = 3
+# 计算文件哈希时的分块大小: 1 MiB, 兼顾系统调用次数与内存占用
+SHA256_CHUNK_BYTES = 1 << 20
+
+
+def checkpoint_path(out_dir: Path, step: int) -> Path:
+    """按统一定名规则返回检查点路径."""
+    return Path(out_dir) / f"ckpt_{step:0{CHECKPOINT_STEP_WIDTH}d}.pt"
+
 
 def configure_determinism(seed: int) -> None:
     """固定随机源并开启确定性算子.
@@ -56,7 +69,7 @@ def configure_determinism(seed: int) -> None:
     torch.backends.cuda.matmul.allow_tf32 = False
 
 
-def _sha256_file(path: Path, chunk_bytes: int = 1 << 20) -> str:
+def _sha256_file(path: Path, chunk_bytes: int = SHA256_CHUNK_BYTES) -> str:
     """分块计算文件哈希, 避免把 1.9 GB 的训练流读入内存."""
     digest = hashlib.sha256()
     with path.open("rb") as handle:

@@ -28,6 +28,9 @@ import torch
 from src.data.blocks import TokenBlocks
 from src.models.gpt import GPT, ModelConfig
 from src.train.checkpoint import (
+    CHECKPOINT_GLOB,
+    KEEP_LAST_CHECKPOINTS,
+    checkpoint_path,
     configure_determinism,
     data_manifest,
     load_checkpoint,
@@ -40,6 +43,19 @@ from src.train.scheduler import build_scheduler
 from tools.nightly_report import main as nightly_report_main
 from tools.summarize_run import main as summarize_run_main
 
+# 命令行默认值 (计划书 4.1、5.2、11.6 节). 集中在此, 避免散落在参数定义里.
+DEFAULT_CHECKPOINT_EVERY = 250
+# 开发期默认 20; 正式训练显式传 200 (计划书 11.6.3)
+DEFAULT_LOG_EVERY = 20
+# 默认关闭; 正式训练显式传 2000
+DEFAULT_EVAL_EVERY = 0
+DEFAULT_EVAL_BATCH_SIZE = 8
+DEFAULT_EVAL_BATCHES = 200
+DEFAULT_SUMMARY_SKIP = 20
+DEFAULT_SHUTDOWN_COUNTDOWN = 10
+# Ctrl-C 的退出码: 128 + SIGINT(2), 便于脚本区分"被中断"与"出错"
+EXIT_INTERRUPTED = 130
+
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="训练 55 M 参数 GPT")
@@ -49,16 +65,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--out", type=Path, default=Path("out"))
     parser.add_argument("--max-steps", type=int, default=None, help="总步数上限; 默认按 tokens_target 换算")
     parser.add_argument("--resume", default=None, help="检查点路径, 或 'latest' 表示 out/ 下最新的检查点")
-    parser.add_argument("--checkpoint-every", type=int, default=250)
-    parser.add_argument("--log-every", type=int, default=20)
-    parser.add_argument("--eval-every", type=int, default=0, help="每 N 步计算验证损失; 0 表示关闭")
-    parser.add_argument("--eval-batch-size", type=int, default=8)
-    parser.add_argument("--eval-batches", type=int, default=200, help="每次评估只取前 N 个验证批, 固定子集保证可比")
+    parser.add_argument("--checkpoint-every", type=int, default=DEFAULT_CHECKPOINT_EVERY)
+    parser.add_argument("--log-every", type=int, default=DEFAULT_LOG_EVERY)
+    parser.add_argument("--eval-every", type=int, default=DEFAULT_EVAL_EVERY, help="每 N 步计算验证损失; 0 表示关闭")
+    parser.add_argument("--eval-batch-size", type=int, default=DEFAULT_EVAL_BATCH_SIZE)
+    parser.add_argument("--eval-batches", type=int, default=DEFAULT_EVAL_BATCHES, help="每次评估只取前 N 个验证批")
     parser.add_argument("--compile", action="store_true", help="用 torch.compile 包装模型")
     parser.add_argument("--collect", action="store_true", help="训练正常结束后汇总本段日志并追加每夜记录")
     parser.add_argument("--shutdown", action="store_true", help="训练正常结束后关机(隐含 --collect)")
-    parser.add_argument("--shutdown-countdown", type=int, default=10)
-    parser.add_argument("--summary-skip", type=int, default=20, help="汇总时丢弃的预热步数")
+    parser.add_argument("--shutdown-countdown", type=int, default=DEFAULT_SHUTDOWN_COUNTDOWN)
+    parser.add_argument("--summary-skip", type=int, default=DEFAULT_SUMMARY_SKIP, help="汇总时丢弃的预热步数")
     parser.add_argument("--note", default="", help="写入每夜记录的备注")
     return parser.parse_args(argv)
 
@@ -74,15 +90,15 @@ def resolve_resume(value: str | None, out_dir: Path) -> Path | None:
     if value != "latest":
         return Path(value)
 
-    candidates = sorted(out_dir.glob("ckpt_*.pt"))
+    candidates = sorted(out_dir.glob(CHECKPOINT_GLOB))
     if not candidates:
         raise SystemExit(f"{out_dir} 下没有 ckpt_*.pt")
     return candidates[-1]
 
 
-def rotate_checkpoints(out_dir: Path, keep: int = 3) -> None:
+def rotate_checkpoints(out_dir: Path, keep: int = KEEP_LAST_CHECKPOINTS) -> None:
     """只保留最近 keep 个检查点, 按文件名中的步数排序."""
-    checkpoints = sorted(out_dir.glob("ckpt_*.pt"))
+    checkpoints = sorted(out_dir.glob(CHECKPOINT_GLOB))
     for stale in checkpoints[:-keep]:
         stale.unlink()
 
@@ -248,7 +264,7 @@ def main(argv: list[str] | None = None) -> int:
 
             if metrics["step"] % args.checkpoint_every == 0:
                 save_checkpoint(
-                    args.out / f"ckpt_{metrics['step']:07d}.pt",
+                    checkpoint_path(args.out, metrics["step"]),
                     model=model,
                     optimizer=optimizer,
                     scheduler=scheduler,
@@ -261,14 +277,14 @@ def main(argv: list[str] | None = None) -> int:
                 rotate_checkpoints(args.out)
     except KeyboardInterrupt:
         print("\n训练被中断; 最近检查点仍可用, 不执行收集与关机.")
-        return 130
+        return EXIT_INTERRUPTED
 
     end_step = trainer.state.global_step
 
     # 目标步数不是检查点周期的整数倍时, 补存一份, 使最终权重落盘
     if end_step > start_step and needs_final_checkpoint(end_step, args.checkpoint_every):
         save_checkpoint(
-            args.out / f"ckpt_{end_step:07d}.pt",
+            checkpoint_path(args.out, end_step),
             model=model,
             optimizer=optimizer,
             scheduler=scheduler,

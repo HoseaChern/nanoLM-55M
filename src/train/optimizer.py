@@ -21,6 +21,9 @@ from torch.optim import AdamW
 
 from src.train.config import TrainConfig
 
+# AdamW 的分母保护项; 与 PyTorch 默认值一致, 不参与调参.
+ADAM_EPS = 1e-8
+
 
 def build_optimizer(model: nn.Module, config: TrainConfig) -> AdamW:
     """按参数维度分组构造 AdamW."""
@@ -37,6 +40,6 @@ def build_optimizer(model: nn.Module, config: TrainConfig) -> AdamW:
         groups,
         lr=config.lr_peak,
         betas=(config.beta1, config.beta2),
-        eps=1e-8,
+        eps=ADAM_EPS,
         fused=use_fused,
     )
