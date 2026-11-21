@@ -87,6 +87,15 @@ def rotate_checkpoints(out_dir: Path, keep: int = 3) -> None:
         stale.unlink()
 
 
+def needs_final_checkpoint(step: int, every: int) -> bool:
+    """目标步数不是检查点周期的整数倍时, 退出前是否补存一份.
+
+    最后一夜的目标步数由 token 预算换算 (例如 15,274), 不必是 250 的倍数;
+    若不补存, 循环最后若干步的权重不会落盘.
+    """
+    return every > 0 and step % every != 0
+
+
 def collect_session(args: argparse.Namespace, start_step: int, end_step: int) -> None:
     """汇总本段日志并追加每夜记录.
 
@@ -255,6 +264,22 @@ def main(argv: list[str] | None = None) -> int:
         return 130
 
     end_step = trainer.state.global_step
+
+    # 目标步数不是检查点周期的整数倍时, 补存一份, 使最终权重落盘
+    if end_step > start_step and needs_final_checkpoint(end_step, args.checkpoint_every):
+        save_checkpoint(
+            args.out / f"ckpt_{end_step:07d}.pt",
+            model=model,
+            optimizer=optimizer,
+            scheduler=scheduler,
+            global_step=trainer.state.global_step,
+            blocks_seen=trainer.state.blocks_seen,
+            model_config=model_config,
+            train_config=train_config,
+            data_meta=manifest,
+        )
+        rotate_checkpoints(args.out)
+
     print(f"训练结束: step={end_step}, blocks_seen={trainer.state.blocks_seen}")
 
     if args.collect or args.shutdown:

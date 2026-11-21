@@ -98,3 +98,10 @@ def test_collect_session_skips_without_progress(tmp_path: Path, monkeypatch: pyt
     train_module.collect_session(args, start_step=10, end_step=10)
 
     assert calls == []
+
+
+def test_needs_final_checkpoint() -> None:
+    """目标步数落在检查点边界上时不重复保存."""
+    assert train_module.needs_final_checkpoint(15274, 250)
+    assert not train_module.needs_final_checkpoint(15250, 250)
+    assert not train_module.needs_final_checkpoint(10, 0)
