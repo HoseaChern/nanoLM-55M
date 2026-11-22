@@ -1,0 +1,22 @@
+{
+  "params": 55326720,
+  "batch_size": 6,
+  "seq_len": 1023,
+  "reps": 50,
+  "components_ms": {
+    "token_embedding": 0.028672000393271446,
+    "rms_norm": 0.1730560064315796,
+    "attention": 2.44268798828125,
+    "swiglu": 1.6816160082817078,
+    "lm_head": 7.494656085968018
+  },
+  "component_shares": {
+    "token_embedding": 0.0024255779508377115,
+    "rms_norm": 0.014640095832273192,
+    "attention": 0.20664516057071305,
+    "swiglu": 0.14226041627779284,
+    "lm_head": 0.6340287493683832
+  },
+  "forward_total_ms": 53.74924850463867,
+  "timestamp": "2026-11-22T19:25:11+0800"
+}

@@ -1,0 +1,62 @@
+{
+  "milestone": "M5",
+  "date": "2026-11-22",
+  "steps_per_condition": 500,
+  "skip": 20,
+  "conditions": {
+    "eager": {
+      "steps_logged": 500,
+      "steps_used": 480,
+      "skip": 20,
+      "median_step_time_s": 3.538610566499983,
+      "median_tokens_per_s": 27753.265909381393,
+      "peak_mem_gb": 6.158835712,
+      "params": 55326720,
+      "c_tok_flops": 407384064,
+      "p_eff_flops": 11306238255436.447,
+      "c_estimate": 69.91973498425111,
+      "peak_tflops": 28.081502438641113,
+      "mfu": 0.40262226994944095
+    },
+    "compile": {
+      "steps_logged": 500,
+      "steps_used": 480,
+      "skip": 20,
+      "median_step_time_s": 1.9423048610001388,
+      "median_tokens_per_s": 50562.6086471854,
+      "peak_mem_gb": 3.929665024,
+      "params": 55326720,
+      "c_tok_flops": 407384064,
+      "p_eff_flops": 20598400997131.93,
+      "c_estimate": 40.36444417291192,
+      "peak_tflops": 28.081502438641113,
+      "mfu": 0.7335220414983146
+    }
+  },
+  "speedup": 1.821861561257623,
+  "peak_mem_ratio": 0.6380532307986981,
+  "decision": "enable_compile",
+  "loss_parity": {
+    "max_abs_diff": 0.0422,
+    "final_abs_diff": 0.0043,
+    "note": "编译改变内核数值, 轨迹在后段微小分叉, 最终损失差 0.1%"
+  },
+  "profile": {
+    "components_ms": {
+      "token_embedding": 0.028672000393271446,
+      "rms_norm": 0.1730560064315796,
+      "attention": 2.44268798828125,
+      "swiglu": 1.6816160082817078,
+      "lm_head": 7.494656085968018
+    },
+    "component_shares": {
+      "token_embedding": 0.0024255779508377115,
+      "rms_norm": 0.014640095832273192,
+      "attention": 0.20664516057071305,
+      "swiglu": 0.14226041627779284,
+      "lm_head": 0.6340287493683832
+    },
+    "forward_total_ms": 53.74924850463867,
+    "note": "组件只测单块与输出层的一次前向, 份额按所测组件之和计算"
+  }
+}
