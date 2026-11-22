@@ -98,7 +98,7 @@ def main(argv: list[str] | None = None) -> int:
             "num_classes": num_classes,
             "batch_size": config.batch_size,
             "lr": config.lr,
-            "max_len": config.max_len,
+            "max_len": meta["max_len"],
         }
     )
 

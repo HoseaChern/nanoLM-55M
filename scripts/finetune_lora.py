@@ -85,6 +85,7 @@ def main(argv: list[str] | None = None) -> int:
                 "targets": list(args.targets),
                 "replaced_layers": replaced,
             },
+            "max_len": meta["max_len"],
             "trainable_ratio": result["trainable_params"] / result["total_params"],
         }
     )

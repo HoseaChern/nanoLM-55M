@@ -14,7 +14,7 @@ Decoder-only 语言模型的完整工程. `Plan.md` 是设计与验收依据, �
 | M3   | 训练循环与逐位续训 | 已完成 | 2026-11-19 |
 | M4   | 学习率校准与预训练 | 已完成 | 2026-11-21 |
 | M5   | 提速对照           | 已完成 | 2026-11-21 |
-| M6   | 分类微调           | 未开始 | -          |
+| M6   | 分类微调           | 已完成 | 2026-11-21 |
 | M7   | 报告               | 未开始 | -          |
 
 维护约定: 每完成一个里程碑, 把上表的状态与日期改掉, 在该阶段小节末尾追加
@@ -733,49 +733,85 @@ RMSNorm 0.17 ms、嵌入 0.03 ms. 单块组件乘以 12 层后, 注意力与 Swi
 
 ### 4.7 M6 分类微调(已完成)
 
-**任务**: ChnSentiCorp 酒店评论情感二分类, 属于计划书 6.1 节的候选任务.
-THUCNews 分片下载在约 236 MB 处停滞, 替换过程记录在
+**任务**: 主任务为 THUCNews 新闻主题分类(该数据变体为 14 类), 对照任务为
+ChnSentiCorp 情感二分类. 两者共用同一套数据管线、分类头与训练循环. 主任务
+首次下载受阻时先用情感任务跑通流程, 之后补跑主任务, 经过见
 `experiments/logs/decisions.md`.
 
-**数据**: 官方划分 train 9600 / validation 1200 / test 1200; 每类取
-2000/600/600, 序列长度 128(实测平均约 69 token). 类别平衡, 多数类基线为
-50%.
+**数据**:
 
-**命令**:
+| 任务 | 类别数 | 每类 训练/验证/测试 | max_len | 平均有效长度 |
+| --- | --- | --- | --- | --- |
+| THUCNews | 14 | 400/120/120 | 512 | 394 |
+| ChnSentiCorp | 2 | 2000/600/600 | 128 | 69 |
+
+**命令(主任务 THUCNews)**:
 
 ```bash
-# 1. 下载三个分片 (共 2.6 MB)
+# 1. 下载 5 个分片 (约 1.34 GB). 单连接会在中途被服务器断开, 因此并行下载
+#    并用 -C - 断点续传, 失败自动重试
+mkdir -p data/cls/raw
+for i in 0 1 2 3 4; do
+  ( url="https://hf-mirror.com/datasets/SirlyDreamer/THUCNews/resolve/refs%2Fconvert%2Fparquet/default/train/000$i.parquet"
+    until curl -sS -L --retry 5 -C - -o data/cls/raw/train_000$i.parquet "$url"; do sleep 2; done ) &
+done
+wait
+
+# 2. 构建 14 类数据
+uv run --project ../.. python -m scripts.prepare_cls --source thucnews \
+    --raw-dir data/cls/raw --out data/cls_thucnews \
+    --train 400 --val 120 --test 120 --max-len 512
+
+# 3. 三条基线 x 3 个种子
+for variant in full probe random; do
+  for seed in 0 1 2; do
+    uv run --project ../.. python -m scripts.finetune_cls --variant $variant \
+        --seed $seed --data data/cls_thucnews \
+        --out experiments/run/cls_thuc_${variant}_s${seed}.json
+  done
+done
+
+# 4. LoRA 附录对照
+for seed in 0 1 2; do
+  uv run --project ../.. python -m scripts.finetune_lora --seed $seed \
+      --data data/cls_thucnews --out experiments/run/cls_thuc_lora_s${seed}.json
+done
+
+# 5. 汇总
+uv run --project ../.. python -m tools.aggregate_cls \
+    --pattern "experiments/run/cls_thuc_*.json" \
+    --out experiments/run/m6_thucnews_summary.json
+```
+
+**命令(对照任务 ChnSentiCorp)**:
+
+```bash
 mkdir -p data/cls_senti/raw
 for split in train validation test; do
   curl -L --retry 3 -o data/cls_senti/raw/$split.parquet \
     "https://huggingface.co/datasets/lansinuote/ChnSentiCorp/resolve/refs%2Fconvert%2Fparquet/default/$split/0000.parquet"
 done
 
-# 2. 构建分层数据
 uv run --project ../.. python -m scripts.prepare_cls --source chnsenticorp \
     --raw-dir data/cls_senti/raw --out data/cls_senti \
     --train 2000 --val 600 --test 600 --max-len 128
 
-# 3. 三条基线, 每个三个种子 (full/probe 读取 out/ 下最新检查点)
-for variant in full probe random; do
-  for seed in 0 1 2; do
-    uv run --project ../.. python -m scripts.finetune_cls \
-        --variant $variant --seed $seed --data data/cls_senti
-  done
-done
-
-# 4. LoRA 附录对照
-for seed in 0 1 2; do
-  uv run --project ../.. python -m scripts.finetune_lora \
-      --seed $seed --data data/cls_senti
-done
-
-# 5. 按变体汇总
-uv run --project ../.. python -m tools.aggregate_cls \
-    --out experiments/run/m6_summary.json
+# 基线与 LoRA 的命令同上, 只需把 --data 换成 data/cls_senti,
+# 输出前缀换成 cls_senti_; 汇总用 --pattern "experiments/run/cls_senti_*.json"
 ```
 
-**实测(2026-11-22, 三个种子, macro-F1)**:
+**结果(2026-11-22, 三个种子, macro-F1)**:
+
+THUCNews(14 类, 5600/1680/1680):
+
+| 变体 | 可训练参数 | 准确率 | macro-F1 |
+| --- | --- | --- | --- |
+| full: 预训练 + 全参数微调 | 55,334,414 | 0.9381 ± 0.0010 | 0.9381 ± 0.0009 |
+| random: 随机初始化 + 全参数微调 | 55,334,414 | 0.9026 ± 0.0031 | 0.9027 ± 0.0030 |
+| probe: 冻结骨干 + 线性探针 | 7,694 | 0.6808 ± 0.0054 | 0.6802 ± 0.0053 |
+| LoRA: 冻结骨干 + 低秩适配器 | 204,302 | 0.8907 ± 0.0030 | 0.8908 ± 0.0030 |
+
+ChnSentiCorp(2 类, 4000/1193/1192):
 
 | 变体 | 可训练参数 | 准确率 | macro-F1 |
 | --- | --- | --- | --- |
@@ -784,38 +820,46 @@ uv run --project ../.. python -m tools.aggregate_cls \
 | probe: 冻结骨干 + 线性探针 | 1,538 | 0.7341 ± 0.0037 | 0.7340 ± 0.0036 |
 | LoRA: 冻结骨干 + 低秩适配器 | 198,146 | 0.8680 ± 0.0039 | 0.8680 ± 0.0039 |
 
-**判定**: full 与 random 的 macro-F1 差为 0.0527, 大于两者标准差的较大者
-0.0071, 满足"预训练表示可迁移"的判据. LoRA 用 0.36% 的可训练参数达到
-0.868, 与随机初始化全参持平.
+**判定**:
+
+- THUCNews: full - random = 0.0354, 大于标准差的较大者 0.0030, 通过.
+- ChnSentiCorp: full - random = 0.0527, 大于标准差的较大者 0.0071, 通过.
 
 **判读**:
 
-1. 预训练带来 5.3 个百分点提升, 约为标准差的 7 倍, 迁移确实存在.
-2. 随机初始化基线已达 0.862, 说明二分类情感任务对 55 M 容量偏容易; 绝对
-   提升有限, 该结论的强度弱于 10 类新闻主题任务, 报告中如实注明.
-3. 冻结特征的线性探针只有 0.734, 低于随机初始化全参微调; 可见收益主要来自
-   微调对骨干的适配, 而不是"冻结表示已经线性可分".
-4. LoRA 与随机初始化全参持平, 低于全参微调 4.7 个百分点; 参数效率高, 但
-   没有完全恢复迁移收益.
+1. 两个任务都通过计划书 6.2 节的判据, 但随机初始化基线都已超过 0.86,
+   说明这两类任务对 55 M 容量偏充足; 迁移收益分别为 3.5 与 5.3 个百分点,
+   结论强度有限, 报告中如实写明.
+2. 冻结特征的线性探针在两个任务上都明显低于随机初始化全参微调
+   (0.680 对 0.903; 0.734 对 0.862). 可见收益主要来自微调对骨干的适配,
+   而不是"冻结表示已经线性可分".
+3. LoRA 用 0.34%-0.37% 的可训练参数达到 0.891 与 0.868, 接近随机初始化
+   全参基线, 仍低于全参微调.
+4. 两个任务的难度差异主要体现在随机基线: THUCNews 的类别线索更强,
+   随机初始化也能达到 0.903.
 
 **产物**:
 
 | 文件 | 性质 | 内容 |
 | --- | --- | --- |
-| `data/cls_senti/cls.npz`, `meta.json` | 可变, 不入库 | 分类数据与类别映射 |
-| `experiments/run/cls_{full,probe,random,lora}_s{0,1,2}.json` | 可变, 不入库 | 12 次运行的完整记录 |
-| `experiments/logs/m6-2026-11-22.json` | 只读归档 | 数据规格、协议、汇总与逐次结果 |
+| `data/cls_thucnews/`, `data/cls_senti/` | 可变, 不入库 | 两个任务的数据与类别映射 |
+| `experiments/run/cls_thuc_*_s{0,1,2}.json` | 可变, 不入库 | THUCNews 的 12 次运行 |
+| `experiments/run/cls_senti_*_s{0,1,2}.json` | 可变, 不入库 | ChnSentiCorp 的 12 次运行 |
+| `experiments/logs/m6-thucnews-2026-11-22.json` | 只读归档 | 主任务的数据规格、协议、汇总与逐次结果 |
+| `experiments/logs/m6-2026-11-22.json` | 只读归档 | 情感任务的同一组记录 |
 | `src/data/cls.py` | 入库 | 读取、采样、切分、tokenize |
 | `src/models/classifier.py`, `lora.py` | 入库 | 分类头与低秩适配器 |
 | `src/train/finetune.py` | 入库 | 微调配置与训练循环 |
 | `src/eval/metrics.py` | 入库 | 准确率、macro-F1、混淆矩阵 |
-| `scripts/prepare_cls.py` | 入库 | 数据构建入口 |
+| `scripts/prepare_cls.py` | 入库 | 两种任务的构建入口 |
 | `scripts/finetune_cls.py`, `finetune_lora.py` | 入库 | 三条基线与 LoRA 入口 |
 | `tools/aggregate_cls.py` | 入库 | 按变体汇总 |
 
-**偏差**: 主任务由 THUCNews 换成 ChnSentiCorp. 替换原因、任务难度对结论的
-影响都记录在 `decisions.md`; `prepare_cls.py --source thucnews` 仍保留,
-补齐分片后可用同一条命令链复跑.
+**偏差**:
+
+1. THUCNews 变体为 14 类, 不是计划书预期的 10 类.
+2. 分片下载需要并行与断点续传, 单连接会被服务器中途断开.
+3. 情感任务是下载受阻时的临时替代, 现在作为对照保留; 主任务仍按计划.
 
 ### 4.8 M7 报告(未开始)
 

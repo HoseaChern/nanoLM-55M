@@ -32,7 +32,6 @@ from src.eval.metrics import classification_metrics
 class FinetuneConfig:
     """微调配方. 字段与 configs/finetune_cls.yaml 一一对应."""
 
-    max_len: int = 512
     batch_size: int = 32
     epochs: int = 3
     lr: float = 2e-4
@@ -45,8 +44,6 @@ class FinetuneConfig:
     def __post_init__(self) -> None:
         if self.batch_size <= 0 or self.epochs <= 0:
             raise ValueError("batch_size 与 epochs 必须为正")
-        if self.max_len < 2:
-            raise ValueError("max_len 至少为 2")
         for name in ("lr", "weight_decay", "lora_alpha"):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int | float):
