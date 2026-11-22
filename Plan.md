@@ -611,6 +611,11 @@ $\to$ `os.replace`"的原子替换, 避免中断时留下半截文件.
 微调学习率取 $1\times10^{-4}$ 至 $3\times10^{-4}$, 短程 WSD 或线性衰减;
 该区间为经验选择, 在验证集上按 4.2 的三点校准确定.
 
+实际执行 (2026-11-22): THUCNews 的分片下载在约 236 MB 处停滞, 改用
+ChnSentiCorp 情感二分类, 每类 2000/600/600, 序列长度 128. 结果与"任务偏易"
+的限制见 README 4.7 与 `experiments/logs/m6-2026-11-22.json`; 替换原因见
+`decisions.md`.
+
 LoRA 作为附录对照, 单独实现于 `scripts/finetune_lora.py`, 不进入预训练
 代码路径, 报告中给出 rank、target modules 与可训练参数比例.
 
@@ -771,13 +776,16 @@ Transformer/
 │   │   ├── attention.py      # QK-Norm + RoPE + SDPA 因果注意力
 │   │   ├── ffn.py            # SwiGLU
 │   │   ├── block.py          # Pre-LN 块
-│   │   └── gpt.py            # 嵌入 -> 块 -> 末端 norm -> 绑定 lm_head
+│   │   ├── gpt.py            # 嵌入 -> 块 -> 末端 norm -> 绑定 lm_head
+│   │   ├── classifier.py     # 分类头与最后 token 池化
+│   │   └── lora.py           # 低秩适配器
 │   ├── train/
 │   │   ├── config.py         # 训练配方 (TrainConfig)
 │   │   ├── optimizer.py
 │   │   ├── scheduler.py      # WSD
 │   │   ├── checkpoint.py     # 七项状态 + 确定性设置 + 原子写
-│   │   └── loop.py
+│   │   ├── loop.py
+│   │   └── finetune.py       # 分类微调配置与训练循环
 │   └── eval/
 │       ├── evaluate.py       # 验证损失
 │       ├── loader.py         # 检查点加载与配置核对
@@ -808,7 +816,8 @@ Transformer/
 │   ├── count_params.py
 │   ├── bench_peak.py
 │   ├── summarize_run.py      # 训练日志汇总
-│   └── nightly_report.py     # 每夜记录行生成
+│   ├── nightly_report.py     # 每夜记录行生成
+│   └── aggregate_cls.py      # 分类结果按变体汇总
 ├── experiments/
 │   ├── speed/
 │   ├── run/                  # 可变: m0.json, m3.json, lr_sweep.json, 训练日志

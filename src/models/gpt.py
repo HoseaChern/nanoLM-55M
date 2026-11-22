@@ -125,6 +125,17 @@ class GPT(nn.Module):
             block.attn.o_proj.weight.data.mul_(scale)
             block.ffn.down_proj.weight.data.mul_(scale)
 
+    def hidden_states(self, input_ids: torch.Tensor) -> torch.Tensor:
+        """返回末端 RMSNorm 之后的隐藏状态, 形状 (B, T, d_model).
+
+        分类微调需要这个表示而不是词表 logits, 因此单独暴露一个方法; 语言模型
+        的前向只是在它之上再乘 lm_head.
+        """
+        x = self.token_embedding(input_ids)
+        for block in self.blocks:
+            x = block(x)
+        return self.final_norm(x)
+
     def forward(
         self,
         input_ids: torch.Tensor,
@@ -138,11 +149,8 @@ class GPT(nn.Module):
             logits: (B, T, vocab_size)
             loss:   交叉熵, 按 token 平均; 未给 targets 时为 None
         """
-        x = self.token_embedding(input_ids)
-        for block in self.blocks:
-            x = block(x)
-        x = self.final_norm(x)
-        logits = self.lm_head(x)
+        hidden = self.hidden_states(input_ids)
+        logits = self.lm_head(hidden)
 
         loss = None
         if targets is not None:

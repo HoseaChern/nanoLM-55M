@@ -1,0 +1,19 @@
+# 分类微调配方 (计划书 6.2 节). 与 src/train/finetune.py 的 FinetuneConfig 对应.
+
+# 序列长度: ChnSentiCorp 的评论平均约 77 token, 取 128 覆盖多数样本.
+max_len: 128
+
+# 训练规模: 每类 2000/600/600 (见 prepare_cls), 3 个 epoch.
+# 微批 16: 512 token x 16 的激活在 8 GB 卡上留有余量; 32 会 OOM.
+batch_size: 16
+epochs: 3
+lr: 2.0e-4
+weight_decay: 0.01
+warmup_steps: 50
+
+# 三条基线各跑三个种子, 用均值与标准差报告.
+seeds: [0, 1, 2]
+
+# LoRA 附录对照的参数.
+lora_rank: 8
+lora_alpha: 16.0

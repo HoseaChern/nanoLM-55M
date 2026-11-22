@@ -1,0 +1,192 @@
+{
+  "milestone": "M6",
+  "date": "2026-11-22",
+  "task": "chnsenticorp",
+  "data": {
+    "task": "chnsenticorp",
+    "source": "lansinuote/ChnSentiCorp",
+    "seed": 20261122,
+    "max_len": 128,
+    "pad_id": 3,
+    "sizes": {
+      "train": 4000,
+      "val": 1193,
+      "test": 1192
+    },
+    "label_names": {
+      "0": "负向",
+      "1": "正向"
+    }
+  },
+  "protocol": {
+    "batch_size": 16,
+    "epochs": 3,
+    "lr": 0.0002,
+    "weight_decay": 0.01,
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "selection": "验证集准确率最高的 epoch, 测试集只评估一次"
+  },
+  "results": {
+    "full": {
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "runs": 3,
+      "accuracy_mean": 0.9149888143176734,
+      "accuracy_std": 0.007134983681304848,
+      "macro_f1_mean": 0.9149749046884846,
+      "macro_f1_std": 0.007139645105496984,
+      "trainable_params": 55328258
+    },
+    "lora": {
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "runs": 3,
+      "accuracy_mean": 0.8680089485458612,
+      "accuracy_std": 0.0038748340214068786,
+      "macro_f1_mean": 0.867978356111076,
+      "macro_f1_std": 0.0038565561889463687,
+      "trainable_params": 198146
+    },
+    "probe": {
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "runs": 3,
+      "accuracy_mean": 0.7340604026845637,
+      "accuracy_std": 0.0036567944157220584,
+      "macro_f1_mean": 0.7340322716523421,
+      "macro_f1_std": 0.0036425864579485772,
+      "trainable_params": 1538
+    },
+    "random": {
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "runs": 3,
+      "accuracy_mean": 0.8624161073825504,
+      "accuracy_std": 0.005872483221476472,
+      "macro_f1_mean": 0.8623101442504413,
+      "macro_f1_std": 0.00590214862351501,
+      "trainable_params": 55328258
+    },
+    "_verdict": {
+      "gap": 0.052664760438043356,
+      "margin": 0.007139645105496984,
+      "passed": true
+    }
+  },
+  "per_run": {
+    "full": [
+      {
+        "seed": 0,
+        "accuracy": 0.9077181208053692,
+        "macro_f1": 0.9077053892957397,
+        "best_epoch": 1,
+        "elapsed_s": 53.85207774199989
+      },
+      {
+        "seed": 1,
+        "accuracy": 0.915268456375839,
+        "macro_f1": 0.9152421496976605,
+        "best_epoch": 3,
+        "elapsed_s": 53.815851780999765
+      },
+      {
+        "seed": 2,
+        "accuracy": 0.9219798657718121,
+        "macro_f1": 0.9219771750720538,
+        "best_epoch": 3,
+        "elapsed_s": 54.095082165999884
+      }
+    ],
+    "random": [
+      {
+        "seed": 0,
+        "accuracy": 0.8666107382550335,
+        "macro_f1": 0.8665693247715645,
+        "best_epoch": 3,
+        "elapsed_s": 53.640467301999706
+      },
+      {
+        "seed": 1,
+        "accuracy": 0.8557046979865772,
+        "macro_f1": 0.8555729630422777,
+        "best_epoch": 3,
+        "elapsed_s": 54.032122554000125
+      },
+      {
+        "seed": 2,
+        "accuracy": 0.8649328859060402,
+        "macro_f1": 0.8647881449374817,
+        "best_epoch": 3,
+        "elapsed_s": 54.37108351899951
+      }
+    ],
+    "probe": [
+      {
+        "seed": 0,
+        "accuracy": 0.7323825503355704,
+        "macro_f1": 0.732382361987046,
+        "best_epoch": 2,
+        "elapsed_s": 15.380009338000491
+      },
+      {
+        "seed": 1,
+        "accuracy": 0.7315436241610739,
+        "macro_f1": 0.731506587042152,
+        "best_epoch": 2,
+        "elapsed_s": 15.51054962499984
+      },
+      {
+        "seed": 2,
+        "accuracy": 0.738255033557047,
+        "macro_f1": 0.7382078659278282,
+        "best_epoch": 3,
+        "elapsed_s": 15.244453158000397
+      }
+    ],
+    "lora": [
+      {
+        "seed": 0,
+        "accuracy": 0.8657718120805369,
+        "macro_f1": 0.8657623644743251,
+        "best_epoch": 3,
+        "elapsed_s": 32.067158277999624
+      },
+      {
+        "seed": 1,
+        "accuracy": 0.8657718120805369,
+        "macro_f1": 0.8657411970095878,
+        "best_epoch": 3,
+        "elapsed_s": 32.93103036900084
+      },
+      {
+        "seed": 2,
+        "accuracy": 0.87248322147651,
+        "macro_f1": 0.8724315068493151,
+        "best_epoch": 3,
+        "elapsed_s": 31.671730656999898
+      }
+    ]
+  },
+  "notes": [
+    "任务由 THUCNews 替换为 ChnSentiCorp, 原因见 decisions.md",
+    "随机初始化基线已达 0.862, 说明 2 类任务对该容量偏容易",
+    "冻结特征线性探针 0.734, 低于随机初始化全参微调",
+    "LoRA 用 0.36% 可训练参数达到 0.868, 与随机初始化全参持平"
+  ]
+}

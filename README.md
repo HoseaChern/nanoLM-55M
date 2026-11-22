@@ -13,7 +13,7 @@ Decoder-only 语言模型的完整工程. `Plan.md` 是设计与验收依据, �
 | M2   | 模型模块与单元测试 | 已完成 | 2026-11-19 |
 | M3   | 训练循环与逐位续训 | 已完成 | 2026-11-19 |
 | M4   | 学习率校准与预训练 | 已完成 | 2026-11-21 |
-| M5   | 提速对照           | 未开始 | -          |
+| M5   | 提速对照           | 已完成 | 2026-11-21 |
 | M6   | 分类微调           | 未开始 | -          |
 | M7   | 报告               | 未开始 | -          |
 
@@ -37,7 +37,7 @@ Decoder-only 语言模型的完整工程. `Plan.md` 是设计与验收依据, �
     - [4.4 M3 训练循环、逐位续训与预算复核(已完成)](#44-m3-训练循环逐位续训与预算复核已完成)
     - [4.5 M4 学习率校准与预训练(已完成)](#45-m4-学习率校准与预训练已完成)
     - [4.6 M5 提速对照(已完成)](#46-m5-提速对照已完成)
-    - [4.7 M6 分类微调(未开始)](#47-m6-分类微调未开始)
+    - [4.7 M6 分类微调(已完成)](#47-m6-分类微调已完成)
     - [4.8 M7 报告(未开始)](#48-m7-报告未开始)
   - [5. 训练会话管理](#5-训练会话管理)
     - [5.1 一夜的规模](#51-一夜的规模)
@@ -678,11 +678,11 @@ uv run --project ../.. python -m scripts.train \
 
 **实测(2026-11-22, 各 500 步, 丢弃前 20 步, 取后 480 步中位数)**:
 
-| 条件 | step time | 吞吐 | 峰值显存 | MFU |
-| --- | --- | --- | --- | --- |
-| eager | 3.539 s | 27,753 tok/s | 6.16 GB | 0.403 |
-| compile | 1.942 s | 50,563 tok/s | 3.93 GB | 0.734 |
-| 变化 | 降 45% | 升 82% | 降 36% | 升 82% |
+| 条件    | step time | 吞吐         | 峰值显存 | MFU    |
+| ------- | --------- | ------------ | -------- | ------ |
+| eager   | 3.539 s   | 27,753 tok/s | 6.16 GB  | 0.403  |
+| compile | 1.942 s   | 50,563 tok/s | 3.93 GB  | 0.734  |
+| 变化    | 降 45%    | 升 82%       | 降 36%   | 升 82% |
 
 **结论: 启用编译**. step time 降低 45%, 远高于 5% 的门槛; 峰值显存 3.93 GB,
 低于 6.5 GB 的上限. 编译同时降低了显存占用(算子融合减少了中间张量), 因此
@@ -719,37 +719,103 @@ RMSNorm 0.17 ms、嵌入 0.03 ms. 单块组件乘以 12 层后, 注意力与 Swi
 
 **产物**:
 
-| 文件 | 性质 | 内容 |
-| --- | --- | --- |
-| `experiments/speed/eager.json` | 入库 | eager 的吞吐、显存、有效算力 |
-| `experiments/speed/compile.json` | 入库 | compile 的同一组指标 |
-| `experiments/logs/m5-2026-11-22.json` | 只读归档 | 两组结果、加速比、判定与数值差异 |
-| `experiments/logs/profile-2026-11-22.json` | 只读归档 | 逐组件计时 |
-| `scripts/profile_step.py` | 入库 | 逐组件计时入口 |
+| 文件                                       | 性质     | 内容                             |
+| ------------------------------------------ | -------- | -------------------------------- |
+| `experiments/speed/eager.json`             | 入库     | eager 的吞吐、显存、有效算力     |
+| `experiments/speed/compile.json`           | 入库     | compile 的同一组指标             |
+| `experiments/logs/m5-2026-11-22.json`      | 只读归档 | 两组结果、加速比、判定与数值差异 |
+| `experiments/logs/profile-2026-11-22.json` | 只读归档 | 逐组件计时                       |
+| `scripts/profile_step.py`                  | 入库     | 逐组件计时入口                   |
 
 **判定**: 编译使 step time 降低 45%(门槛 5%), 峰值 3.93 GB(门槛 6.5 GB),
 两项均满足, 启用编译; 微批 12/16 的扫描因 8 GB 显存限制不做, 见
 `experiments/logs/decisions.md`.
 
-### 4.7 M6 分类微调(未开始)
+### 4.7 M6 分类微调(已完成)
 
-**目的**: 用下游分类任务检验预训练表示是否可迁移, 并与两条基线对比.
+**任务**: ChnSentiCorp 酒店评论情感二分类, 属于计划书 6.1 节的候选任务.
+THUCNews 分片下载在约 236 MB 处停滞, 替换过程记录在
+`experiments/logs/decisions.md`.
 
-**命令(待实现)**:
+**数据**: 官方划分 train 9600 / validation 1200 / test 1200; 每类取
+2000/600/600, 序列长度 128(实测平均约 69 token). 类别平衡, 多数类基线为
+50%.
+
+**命令**:
 
 ```bash
-uv run --project ../.. python -m scripts.prepare_cls --dataset thucnews --out data/cls
-uv run --project ../.. python -m scripts.finetune_cls \
-    --ckpt out/best.pt --config configs/finetune_cls.yaml
-uv run --project ../.. python -m scripts.finetune_lora \
-    --ckpt out/best.pt --config configs/finetune_cls.yaml
+# 1. 下载三个分片 (共 2.6 MB)
+mkdir -p data/cls_senti/raw
+for split in train validation test; do
+  curl -L --retry 3 -o data/cls_senti/raw/$split.parquet \
+    "https://huggingface.co/datasets/lansinuote/ChnSentiCorp/resolve/refs%2Fconvert%2Fparquet/default/$split/0000.parquet"
+done
+
+# 2. 构建分层数据
+uv run --project ../.. python -m scripts.prepare_cls --source chnsenticorp \
+    --raw-dir data/cls_senti/raw --out data/cls_senti \
+    --train 2000 --val 600 --test 600 --max-len 128
+
+# 3. 三条基线, 每个三个种子 (full/probe 读取 out/ 下最新检查点)
+for variant in full probe random; do
+  for seed in 0 1 2; do
+    uv run --project ../.. python -m scripts.finetune_cls \
+        --variant $variant --seed $seed --data data/cls_senti
+  done
+done
+
+# 4. LoRA 附录对照
+for seed in 0 1 2; do
+  uv run --project ../.. python -m scripts.finetune_lora \
+      --seed $seed --data data/cls_senti
+done
+
+# 5. 按变体汇总
+uv run --project ../.. python -m tools.aggregate_cls \
+    --out experiments/run/m6_summary.json
 ```
 
-**预期输出**: 三条基线(随机初始化全参、冻结线性探针、预训练全参)的准确率与
-macro-F1, 以及混淆矩阵.
+**实测(2026-11-22, 三个种子, macro-F1)**:
 
-**验收**: 主结果的 macro-F1 高于随机初始化基线, 且差距超过三个种子的标准差;
-测试集只用一次.
+| 变体 | 可训练参数 | 准确率 | macro-F1 |
+| --- | --- | --- | --- |
+| full: 预训练 + 全参数微调 | 55,328,258 | 0.9150 ± 0.0071 | 0.9150 ± 0.0071 |
+| random: 随机初始化 + 全参数微调 | 55,328,258 | 0.8624 ± 0.0059 | 0.8623 ± 0.0059 |
+| probe: 冻结骨干 + 线性探针 | 1,538 | 0.7341 ± 0.0037 | 0.7340 ± 0.0036 |
+| LoRA: 冻结骨干 + 低秩适配器 | 198,146 | 0.8680 ± 0.0039 | 0.8680 ± 0.0039 |
+
+**判定**: full 与 random 的 macro-F1 差为 0.0527, 大于两者标准差的较大者
+0.0071, 满足"预训练表示可迁移"的判据. LoRA 用 0.36% 的可训练参数达到
+0.868, 与随机初始化全参持平.
+
+**判读**:
+
+1. 预训练带来 5.3 个百分点提升, 约为标准差的 7 倍, 迁移确实存在.
+2. 随机初始化基线已达 0.862, 说明二分类情感任务对 55 M 容量偏容易; 绝对
+   提升有限, 该结论的强度弱于 10 类新闻主题任务, 报告中如实注明.
+3. 冻结特征的线性探针只有 0.734, 低于随机初始化全参微调; 可见收益主要来自
+   微调对骨干的适配, 而不是"冻结表示已经线性可分".
+4. LoRA 与随机初始化全参持平, 低于全参微调 4.7 个百分点; 参数效率高, 但
+   没有完全恢复迁移收益.
+
+**产物**:
+
+| 文件 | 性质 | 内容 |
+| --- | --- | --- |
+| `data/cls_senti/cls.npz`, `meta.json` | 可变, 不入库 | 分类数据与类别映射 |
+| `experiments/run/cls_{full,probe,random,lora}_s{0,1,2}.json` | 可变, 不入库 | 12 次运行的完整记录 |
+| `experiments/logs/m6-2026-11-22.json` | 只读归档 | 数据规格、协议、汇总与逐次结果 |
+| `src/data/cls.py` | 入库 | 读取、采样、切分、tokenize |
+| `src/models/classifier.py`, `lora.py` | 入库 | 分类头与低秩适配器 |
+| `src/train/finetune.py` | 入库 | 微调配置与训练循环 |
+| `src/eval/metrics.py` | 入库 | 准确率、macro-F1、混淆矩阵 |
+| `scripts/prepare_cls.py` | 入库 | 数据构建入口 |
+| `scripts/finetune_cls.py`, `finetune_lora.py` | 入库 | 三条基线与 LoRA 入口 |
+| `tools/aggregate_cls.py` | 入库 | 按变体汇总 |
+
+**偏差**: 主任务由 THUCNews 换成 ChnSentiCorp. 替换原因、任务难度对结论的
+影响都记录在 `decisions.md`; `prepare_cls.py --source thucnews` 仍保留,
+补齐分片后可用同一条命令链复跑.
 
 ### 4.8 M7 报告(未开始)
 
