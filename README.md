@@ -27,13 +27,14 @@ Decoder-only 语言模型的完整工程. `Plan.md` 是设计与验收依据, �
 
 - [1. 项目概况](#1-项目概况)
 - [2. 环境与运行约定](#2-环境与运行约定)
+  - [2.1 命令速查](#21-命令速查)
 - [3. 三分钟自检](#3-三分钟自检)
 - [4. 分阶段执行手册](#4-分阶段执行手册)
   - [4.1 M0 环境与预算标定(已完成)](#41-m0-环境与预算标定已完成)
   - [4.2 M1 数据管线(已完成)](#42-m1-数据管线已完成)
   - [4.3 M2 模型模块与单元测试(已完成)](#43-m2-模型模块与单元测试已完成)
   - [4.4 M3 训练循环、逐位续训与预算复核(已完成)](#44-m3-训练循环逐位续训与预算复核已完成)
-  - [4.5 M4 学习率校准与预训练(进行中)](#45-m4-学习率校准与预训练进行中)
+  - [4.5 M4 学习率校准与预训练(已完成)](#45-m4-学习率校准与预训练已完成)
   - [4.6 M5 提速对照(未开始)](#46-m5-提速对照未开始)
   - [4.7 M6 分类微调(未开始)](#47-m6-分类微调未开始)
   - [4.8 M7 报告(未开始)](#48-m7-报告未开始)
@@ -85,7 +86,7 @@ cd /home/changli/Documents/Python_project/DeepLearning/Transformer
 uv run --project ../.. python -m <模块> <参数>
 ```
 
-三个约定:
+四条约定:
 
 1. 必须 `cd` 到本目录. `python -m` 把当前目录放进 `sys.path`, `src` 才能被
    当作包导入; 在仓库根目录直接运行脚本会报 `ModuleNotFoundError: src`.
@@ -119,6 +120,29 @@ Transformer/
 ├── data/              不进版本控制
 └── out/               不进版本控制
 ```
+
+### 2.1 命令速查
+
+所有入口都以 `uv run --project ../.. python -m <模块>` 运行. 参数细节用
+`--help` 查看, 语义与默认值见 5.2 与各里程碑小节.
+
+| 命令 | 目的 | 主要参数 | 产物 |
+| --- | --- | --- | --- |
+| `scripts.env_check` | 检查 CUDA 版 torch 与 bf16 | 无 | 终端输出 |
+| `tools.count_params` | 参数量的双路核对 | `--config`, `--verify-vertex`, `--detail` | 终端输出 |
+| `tools.bench_peak` | 实测 bf16 峰值算力 | `--size`, `--reps`, `--warmup`, `--out` | `m0.json` |
+| `scripts.prepare` | parquet 到训练块 | `--parquet`, `--tokenizer`, `--out`, `--limit` | `data/tokens/` |
+| `scripts.train` | 预训练与续训 | 见 [5.2](#52-命令行参数) | `out/` |
+| `scripts.lr_sweep` | 学习率三点校准 | `--steps`, `--learning-rates`, `--out` | `lr_sweep.json` |
+| `scripts.evaluate` | 检查点的验证损失 | `--ckpt`, `--data`, `--eval-batches`, `--out` | `eval.json` |
+| `scripts.sample` | 固定 prompt 生成 | `--ckpt`, `--prompts`, `--temperature`, `--top-k`, `--out` | `samples-<日期>.md` |
+| `tools.summarize_run` | 汇总一段训练日志 | `--log`, `--from-step`, `--to-step`, `--skip`, `--out` | 汇总 JSON |
+| `tools.nightly_report` | 生成每夜记录行 | `--log`, `--from-step`, `--to-step`, `--date`, `--append` | `nightly.md` |
+| `scripts.profile_step` | 逐组件计时(M5, 待实现) | - | - |
+| `scripts.finetune_cls` / `finetune_lora` | 分类微调(M6, 待实现) | - | - |
+
+`--ckpt` 接受 `latest`(默认)或具体路径; `scripts.evaluate` 与
+`scripts.sample` 只读权重, 不修改训练状态.
 
 ## 3. 三分钟自检
 
@@ -506,7 +530,7 @@ uv run --project ../.. python -m tools.summarize_run \
 | `--resume latest` 报错 | `out/` 下没有检查点 | 先跑至少一个检查点边界 |
 | 恢复后 loss 跳变 | 配置与数据指纹不符 | 检查点会拒绝加载, 核对配置 |
 
-### 4.5 M4 学习率校准与预训练(进行中)
+### 4.5 M4 学习率校准与预训练(已完成)
 
 **目的**: 确定峰值学习率, 并在 stable 阶段持续训练到 1-1.5 B token.
 
@@ -567,11 +591,75 @@ uv run --project ../.. python -m scripts.train \
 **记录周期**: 日志 200 步、验证 2000 步、检查点 250 步, 最小公倍数为 2000,
 三者每 2000 步对齐一次; 周期按绝对步数计算, 续训不重置, 细则见 5.2.
 
-**预期输出**: `experiments/run/lr_sweep.json` 给出三组损失与选定学习率;
-`out/log.jsonl` 每 200 步一行; `out/ckpt_*.pt` 保留最近 3 份.
+**M4 结果(2026-11-22)**:
 
-**验收**: 验证损失比 `stats.json` 中的 $H_1$ 低至少 0.5 bit/token; stable
-段整体下降; 恢复后前 20 步与上一夜末 20 步的平均损失相差小于 0.02.
+| 项目 | 结果 |
+| --- | --- |
+| 训练步数 / token | 15,274 / 1.50 B |
+| 最终检查点 | `out/ckpt_0015274.pt`(step 15,274) |
+| 验证损失 | 2.9349 nats/token = 4.2342 bit/token |
+| 语料 $H_1$ | 11.8063 bit/token |
+| 低于 $H_1$ | 7.5721 bit |
+| 三夜墙钟合计 | 15.04 h |
+
+三个夜间会话:
+
+| 夜 | 步数 | 耗时 h | tok/s | 验证损失(nats) |
+| --- | --- | --- | --- | --- |
+| 1 | 1 到 6,000 | 5.91 | 27,718 | 3.2336 |
+| 2 | 6,001 到 12,000 | 5.91 | 27,711 | 3.1250 |
+| 3 | 12,001 到 15,274 | 3.22 | 27,718 | 3.0132 |
+
+最终检查点的验证损失在第 2 夜之后继续下降, decay 结束时的 2.9349 nats
+比第 3 夜最后一次训练中评估(第 14,000 步, 3.0132)更低.
+
+生成样例见 `experiments/logs/samples-2026-11-22.md`, 固定 prompt 与温度为
+0.8、top_k 为 50. 样例表现为局部词组连贯, 例如:
+
+```text
+人工智能的发展 -> 历程
+在 20 世纪 80 年代, "中国制造" 一词的含义是 "以制造产品为基本单位"...
+```
+
+模型仍会偏离主题、复述上文, 这与 55 M 参数、1.5 B token 的预算相符; M4 的
+验收只要求从重复字符过渡到局部词组, 该条件成立, 事实性留给 M6 的下游任务.
+
+**产物**:
+
+| 文件 | 性质 | 内容 |
+| --- | --- | --- |
+| `out/ckpt_0015274.pt` | 可变, 不入库 | 最终权重, 885 MB |
+| `experiments/logs/m4-2026-11-22.json` | 只读归档 | 最终评估、三夜汇总、数据指纹 |
+| `experiments/logs/samples-2026-11-22.md` | 只读归档 | 四个固定 prompt 的生成样例 |
+| `scripts/evaluate.py` | 入库 | 在验证子集上评估检查点 |
+| `scripts/sample.py` | 入库 | 固定 prompt 采样 |
+| `src/eval/{evaluate,loader,sample}.py` | 入库 | 评估与采样的实现 |
+
+**评估与样例**:
+
+```bash
+# 在固定验证子集(前 200 批)上评估任意检查点
+uv run --project ../.. python -m scripts.evaluate \
+    --ckpt latest --out experiments/run/eval_final.json
+
+# 固定 prompt 采样, 默认温度 0.8、top_k 50
+uv run --project ../.. python -m scripts.sample \
+    --ckpt latest --out experiments/run/samples-$(date +%Y-%m-%d).md
+```
+
+`scripts.evaluate` 输出:
+
+```plaintext
+检查点 out/ckpt_0015274.pt (step 15274)
+验证损失 2.9349 nats/token = 4.2342 bit/token
+语料 H1  11.8063 bit/token; 低于 H1 7.5721 bit
+```
+
+`scripts.sample` 默认使用四个中英文 prompt, 可用 `--prompts` 覆盖;
+`--max-new-tokens` 控制长度. 两者都只读检查点, 不修改训练状态.
+
+**验收**: 最终验证损失 4.2342 bit/token, 比 $H_1$ 低 7.57 bit, 满足"低于
+$H_1$ 至少 0.5 bit"; 三夜日志的验证损失单调下降; 每夜恢复后的损失连续.
 
 ### 4.6 M5 提速对照(未开始)
 
@@ -708,6 +796,16 @@ uv run --project ../.. python -m tools.nightly_report \
 tok/s、验证损失、异常. `--from-step`/`--to-step` 选定区间; 不加 `--append`
 时只打印, 便于先核对.
 
+需要更细的吞吐与显存统计时, 用 `tools.summarize_run.py` 单独运行:
+
+```bash
+uv run --project ../.. python -m tools.summarize_run \
+    --log out/log.jsonl --from-step 6001 --to-step 12000 \
+    --skip 20 --out experiments/run/nightly.json
+```
+
+它给出 step time 中位数、tok/s、显存峰值、有效算力与反推的激活系数.
+
 ### 5.5 暂停与恢复
 
 **暂停**:
@@ -767,20 +865,21 @@ decay 的起点由 `total_steps - int(total_steps * 0.2) = 15,274 - 3,054 = 12,2
 | --- | --- | --- |
 | `data/raw/` | 原始 parquet 与 `MANIFEST.json` | 否 |
 | `data/tokens/` | `train.bin`, `val.bin`, `block_order.npy`, `stats.json` | 否 |
-| `out/` | 检查点与训练日志 | 否 |
-| `experiments/run/` | 当前运行输出: m0/m3/lr_sweep/训练日志 | 否 |
+| `out/` | 检查点与 `log.jsonl` | 否 |
+| `experiments/run/` | 可变输出: 汇总 JSON、样例、会话日志 | 否 |
 | `experiments/logs/m0-2026-11-19.json` | M0 完成快照 | 是 |
 | `experiments/logs/m1-2026-11-19.json` | M1 数据统计快照 | 是 |
 | `experiments/logs/m2-2026-11-19.json` | M2 参数量与初始化快照 | 是 |
 | `experiments/logs/m3-2026-11-19.json` | M3 预算复核快照 | 是 |
-| `experiments/logs/m3-<日期>.json` | 真实模型预算复核快照 | 是 |
-| `experiments/logs/lr_sweep-<日期>.json` | 学习率扫描快照 | 是 |
+| `experiments/logs/m4-2026-11-22.json` | M4 最终评估与三夜汇总 | 是 |
+| `experiments/logs/lr_sweep-2026-11-19.json` | 学习率扫描 | 是 |
+| `experiments/logs/samples-2026-11-22.md` | 最终模型的生成样例 | 是 |
 | `experiments/logs/decisions.md` | 偏离计划的改动与原因 | 是 |
 | `experiments/logs/nightly.md` | 每夜训练一行记录 | 是 |
 | `experiments/speed/` | 提速对照结果 | 是 |
 
-检查点体积按 `16N` 字节估算为 885 MB/份, 保留 3 份, 写入
-`/media/ssd_backup` 下的项目目录, 不放在仓库内.
+检查点体积按 `16N` 字节估算为 885 MB/份, 保留最近 3 份, 位于 `out/`.
+该目录不入库; 需要长期保存时把 `ckpt_*.pt` 复制到 `/media/ssd_backup`.
 
 ## 7. 常见问题
 

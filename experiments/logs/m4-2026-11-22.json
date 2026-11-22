@@ -1,0 +1,49 @@
+{
+  "milestone": "M4",
+  "date": "2026-11-22",
+  "final_step": 15274,
+  "checkpoint": "out/ckpt_0015274.pt",
+  "params": 55326720,
+  "data": {
+    "train_tokens_in_blocks": 986745856,
+    "val_tokens_in_blocks": 9955328,
+    "h1_bits_per_token": 11.806291864499432,
+    "stats_sha256": "0d1c5c78d3cbcab48de28dbd97ef186808e9c0d1bbced464835a39e09961794b"
+  },
+  "final_eval": {
+    "val_loss_nats": 2.934892743391259,
+    "val_bits_per_token": 4.234155206431574,
+    "gap_bits_below_h1": 7.5721366580678575,
+    "tokens": 1636800,
+    "eval_batches": 200,
+    "eval_batch_size": 8
+  },
+  "nights": [
+    {
+      "date": "2026-11-20",
+      "start_step": 1,
+      "end_step": 6000,
+      "hours": 5.91,
+      "tokens_per_s": 27718,
+      "val_loss_nats": 3.2336
+    },
+    {
+      "date": "2026-11-21",
+      "start_step": 6001,
+      "end_step": 12000,
+      "hours": 5.91,
+      "tokens_per_s": 27711,
+      "val_loss_nats": 3.125
+    },
+    {
+      "date": "2026-11-22",
+      "start_step": 12001,
+      "end_step": 15274,
+      "hours": 3.22,
+      "tokens_per_s": 27718,
+      "val_loss_nats": 3.0132
+    }
+  ],
+  "total_hours": 15.04,
+  "samples": "experiments/logs/samples-2026-11-22.md"
+}

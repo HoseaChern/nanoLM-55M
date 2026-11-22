@@ -771,8 +771,10 @@ Transformer/
 │   │   ├── checkpoint.py     # 七项状态 + 确定性设置 + 原子写
 │   │   └── loop.py
 │   └── eval/
+│       ├── evaluate.py       # 验证损失
+│       ├── loader.py         # 检查点加载与配置核对
+│       ├── sample.py         # 自回归采样
 │       ├── metrics.py        # 准确率, macro-F1, 混淆矩阵
-│       ├── sample.py
 │       └── attention_viz.py
 ├── scripts/
 │   ├── env_check.py
@@ -780,6 +782,8 @@ Transformer/
 │   ├── prepare_cls.py
 │   ├── lr_sweep.py
 │   ├── train.py
+│   ├── evaluate.py
+│   ├── sample.py
 │   ├── finetune_cls.py
 │   ├── finetune_lora.py
 │   └── profile_step.py
