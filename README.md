@@ -27,7 +27,6 @@ Decoder-only 语言模型的完整工程. `Plan.md` 是设计与验收依据, �
 
 - [1. 项目概况](#1-项目概况)
 - [2. 环境与运行约定](#2-环境与运行约定)
-  - [2.1 命令速查](#21-命令速查)
 - [3. 三分钟自检](#3-三分钟自检)
 - [4. 分阶段执行手册](#4-分阶段执行手册)
   - [4.1 M0 环境与预算标定(已完成)](#41-m0-环境与预算标定已完成)
@@ -121,29 +120,6 @@ Transformer/
 └── out/               不进版本控制
 ```
 
-### 2.1 命令速查
-
-所有入口都以 `uv run --project ../.. python -m <模块>` 运行. 参数细节用
-`--help` 查看, 语义与默认值见 5.2 与各里程碑小节.
-
-| 命令 | 目的 | 主要参数 | 产物 |
-| --- | --- | --- | --- |
-| `scripts.env_check` | 检查 CUDA 版 torch 与 bf16 | 无 | 终端输出 |
-| `tools.count_params` | 参数量的双路核对 | `--config`, `--verify-vertex`, `--detail` | 终端输出 |
-| `tools.bench_peak` | 实测 bf16 峰值算力 | `--size`, `--reps`, `--warmup`, `--out` | `m0.json` |
-| `scripts.prepare` | parquet 到训练块 | `--parquet`, `--tokenizer`, `--out`, `--limit` | `data/tokens/` |
-| `scripts.train` | 预训练与续训 | 见 [5.2](#52-命令行参数) | `out/` |
-| `scripts.lr_sweep` | 学习率三点校准 | `--steps`, `--learning-rates`, `--out` | `lr_sweep.json` |
-| `scripts.evaluate` | 检查点的验证损失 | `--ckpt`, `--data`, `--eval-batches`, `--out` | `eval.json` |
-| `scripts.sample` | 固定 prompt 生成 | `--ckpt`, `--prompts`, `--temperature`, `--top-k`, `--out` | `samples-<日期>.md` |
-| `tools.summarize_run` | 汇总一段训练日志 | `--log`, `--from-step`, `--to-step`, `--skip`, `--out` | 汇总 JSON |
-| `tools.nightly_report` | 生成每夜记录行 | `--log`, `--from-step`, `--to-step`, `--date`, `--append` | `nightly.md` |
-| `scripts.profile_step` | 逐组件计时(M5, 待实现) | - | - |
-| `scripts.finetune_cls` / `finetune_lora` | 分类微调(M6, 待实现) | - | - |
-
-`--ckpt` 接受 `latest`(默认)或具体路径; `scripts.evaluate` 与
-`scripts.sample` 只读权重, 不修改训练状态.
-
 ## 3. 三分钟自检
 
 确认环境、参数量与算力三项基本事实:
@@ -223,6 +199,8 @@ uv run --project ../.. python -m tools.count_params --verify-vertex
 判读: 脚本用两条独立路径算同一个数. "闭式公式"直接实现 `Plan.md` 3.2 节的
 公式; "参数清单"逐模块列出每个权重张量的形状后求和. 两数不等说明配置或公式
 之一写错, 脚本以非零状态退出. 最后一行用公开基线的实际参数量校验公式本身.
+加 `--detail` 会逐模块打印参数清单, 用于与 M2 真实模型的 `named_parameters`
+对照.
 
 第三步, 峰值算力:
 
@@ -252,16 +230,18 @@ uv run --project ../.. python -m tools.bench_peak --out experiments/run/m0.json
 本机实测为 0.45, 在窗口内但偏高; 若 M3 的真实训练只达到 0.30, 则 1 B token
 需要约 12.5 h, 按 `Plan.md` 12 章风险表处理.
 
-预热次数不要改回 5: 笔记本 GPU 空闲时 SM 频率约 210 MHz, 30 ms 的预热只会
-测到 22.8 TFLOPS, 把峰值低估约 25%. 该结论记录在
-`experiments/logs/decisions.md`.
+`--size` 控制方阵边长(默认 4096), `--reps` 控制计时次数(默认 20),
+`--warmup` 控制预热次数(默认 200). 预热次数不要改回 5: 笔记本 GPU 空闲时
+SM 频率约 210 MHz, 30 ms 的预热只会测到 22.8 TFLOPS, 把峰值低估约 25%.
+该结论记录在 `experiments/logs/decisions.md`.
 
 **产物**:
 
-| 文件                            | 内容                                                                                       |
-| ------------------------------- | ------------------------------------------------------------------------------------------ |
-| `experiments/logs/m0.json`      | 设备、torch 版本、峰值 TFLOPS、根 `uv.lock` 哈希、$C_\text{tok}$、预测 step time、隐含 MFU |
-| `experiments/logs/decisions.md` | 预热次数的改动与影响面                                                                     |
+| 文件 | 内容 |
+| --- | --- |
+| `experiments/run/m0.json` | 可变: 设备、torch 版本、峰值 TFLOPS、根 `uv.lock` 哈希、预测 step time、隐含 MFU |
+| `experiments/logs/m0-2026-11-19.json` | 只读归档: 上述结果的完成快照 |
+| `experiments/logs/decisions.md` | 预热次数的改动与影响面 |
 
 **失败处理**:
 
@@ -295,7 +275,17 @@ uv run --project ../.. --with modelscope modelscope download \
 预期文件: `data/tokenizer/tokenizer.json`(2.4 MB, SHA-256 以 `7968774e`
 开头)与 `data/pretrain_nano.parquet`(2.05 GB).
 
-第二步, 生成训练块:
+第二步, 生成训练块. 先取 5000 篇冒烟, 确认列名与分词器正常(`--limit`
+只处理前 N 篇):
+
+```bash
+uv run --project ../.. python -m scripts.prepare \
+    --parquet data/pretrain_nano.parquet \
+    --tokenizer data/tokenizer/tokenizer.json \
+    --out data/tokens_smoke --limit 5000
+```
+
+冒烟通过后删除 `data/tokens_smoke`, 执行全量:
 
 ```bash
 uv run --project ../.. python -m scripts.prepare \
@@ -658,6 +648,10 @@ uv run --project ../.. python -m scripts.sample \
 `scripts.sample` 默认使用四个中英文 prompt, 可用 `--prompts` 覆盖;
 `--max-new-tokens` 控制长度. 两者都只读检查点, 不修改训练状态.
 
+两个入口分别调用 `src/eval/evaluate.py` 与 `src/eval/sample.py`;
+`src/eval/loader.py` 负责加载权重并核对配置, 它没有独立命令行, 只被这两个
+入口以及其他评估代码调用.
+
 **验收**: 最终验证损失 4.2342 bit/token, 比 $H_1$ 低 7.57 bit, 满足"低于
 $H_1$ 至少 0.5 bit"; 三夜日志的验证损失单调下降; 每夜恢复后的损失连续.
 
@@ -684,9 +678,21 @@ uv run --project ../.. python -m scripts.train \
 logits), 因此本项目不做 12/16 的微批扫描; 该结论记录在
 `experiments/logs/decisions.md`.
 
-**预期输出**: `out/speed_eager/log.jsonl` 与 `out/speed_compile/log.jsonl`;
-用 `tools/summarize_run.py` 汇总为 `experiments/speed/eager.json` 与
-`compile.json`.
+对照组跑完后汇总, 各丢弃前 20 步预热:
+
+```bash
+uv run --project ../.. python -m tools.summarize_run \
+    --log out/speed_eager/log.jsonl --skip 20 --out experiments/speed/eager.json
+uv run --project ../.. python -m tools.summarize_run \
+    --log out/speed_compile/log.jsonl --skip 20 --out experiments/speed/compile.json
+```
+
+逐组件耗时由 `scripts/profile_step.py` 提供: 本阶段实现并在此调用, 用
+`torch.profiler` 输出 RMSNorm、RoPE、Attention、SwiGLU 的分项时间. 它只在
+定位瓶颈时运行, 不进入训练路径, 因此没有出现在上面的训练命令中.
+
+**预期输出**: `out/speed_eager/log.jsonl` 与 `out/speed_compile/log.jsonl`,
+以及两份汇总 JSON.
 
 **判定**: 编译使 500 步平均 step time 降低不足 5%, 或峰值显存超过 6.5 GB,
 则不启用.
