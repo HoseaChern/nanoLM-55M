@@ -102,7 +102,7 @@ $$
 
 $M$ 为严格上三角取 $-\infty$, 对角线为 0. 实现调用
 `torch.nn.functional.scaled_dot_product_attention(is_causal=True)` [13];
-`src/models/attention.py` 另保留逐步实现公式的参照函数, 只用于数值对照.
+`nanolm/models/attention.py` 另保留逐步实现公式的参照函数, 只用于数值对照.
 
 ### 3.7 SwiGLU
 

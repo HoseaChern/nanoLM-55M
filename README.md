@@ -17,12 +17,12 @@ Decoder-only 语言模型, 完成 1.50 B token 预训练、生成样例与两个
 
 ## 五分钟自检
 
-在工作区根目录执行一次 `uv sync`, 然后在 `DeepLearning/Transformer/` 下运行:
+在仓库根目录执行一次 `uv sync`, 然后运行:
 
 ```bash
-uv run --project ../.. python -m scripts.env_check
-uv run --project ../.. python -m tools.count_params --verify-vertex
-PYTHONPATH= uv run --project ../.. pytest tests -q
+uv run python -m scripts.env_check
+uv run python -m tools.count_params --verify-vertex
+PYTHONPATH= uv run pytest tests -q
 ```
 
 预期: 环境五项检查为 OK; 参数量 55,326,720 与公开基线 33,924,224 均复算一致;
@@ -34,14 +34,16 @@ PYTHONPATH= uv run --project ../.. pytest tests -q
 | --- | --- |
 | GPU | NVIDIA GeForce RTX 4060 Laptop, 可见 7.66 GiB |
 | 软件 | Python 3.12, torch 2.11.0+cu128, CUDA 12.8 |
-| 工程 | 工作区根目录为 uv 工程; 本项目不建立独立环境 |
+| 工程 | 独立 uv 工程; 运行时依赖见 `pyproject.toml` |
 
 ## 仓库结构
 
 ```plaintext
-Transformer/
+nanoLM-55M/
+├── pyproject.toml  依赖与工具配置
+├── LICENSE         Apache-2.0
 ├── configs/        模型、预训练与微调配置
-├── src/            data / models / train / eval
+├── nanolm/         data / models / train / eval
 ├── scripts/        命令行入口
 ├── tools/          计数、标定、汇总
 ├── tests/          63 项单元测试
@@ -72,3 +74,8 @@ Transformer/
 
 数据与检查点不进入版本控制. 预训练最终检查点为 `out/ckpt_0015274.pt`
 (885 MB), 复现时可重新生成.
+
+## 许可
+
+代码以 Apache-2.0 许可发布, 见 `LICENSE`. 数据与检查点不在本仓库内, 其许可
+与引用方式见上述数据来源.

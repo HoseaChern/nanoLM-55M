@@ -19,13 +19,12 @@ Chinese classification tasks. Implementation and experiments were completed on
 
 ## Five-minute check
 
-Run `uv sync` once at the workspace root, then from
-`DeepLearning/Transformer/`:
+Run `uv sync` once at the repository root, then:
 
 ```bash
-uv run --project ../.. python -m scripts.env_check
-uv run --project ../.. python -m tools.count_params --verify-vertex
-PYTHONPATH= uv run --project ../.. pytest tests -q
+uv run python -m scripts.env_check
+uv run python -m tools.count_params --verify-vertex
+PYTHONPATH= uv run pytest tests -q
 ```
 
 Expected: five environment checks pass; 55,326,720 parameters and the public
@@ -38,14 +37,16 @@ baseline 33,924,224 both reproduce; 63 tests pass. The full pipeline is in
 | --- | --- |
 | GPU | NVIDIA GeForce RTX 4060 Laptop, 7.66 GiB visible |
 | Software | Python 3.12, torch 2.11.0+cu128, CUDA 12.8 |
-| Project | The workspace root is a uv project; this directory adds no environment |
+| Project | Standalone uv project; runtime dependencies are in `pyproject.toml` |
 
 ## Layout
 
 ```plaintext
-Transformer/
+nanoLM-55M/
+├── pyproject.toml  dependencies and tooling
+├── LICENSE         Apache-2.0
 ├── configs/        model, pretraining, and fine-tuning configs
-├── src/            data / models / train / eval
+├── nanolm/         data / models / train / eval
 ├── scripts/        command-line entry points
 ├── tools/          parameter count, benchmarks, summaries
 ├── tests/          63 unit tests
@@ -76,3 +77,8 @@ Transformer/
 
 Data and checkpoints are not versioned. The final pretraining checkpoint is
 `out/ckpt_0015274.pt` (885 MB) and can be regenerated.
+
+## License
+
+Code is released under the Apache-2.0 license; see `LICENSE`. Data and
+checkpoints are not part of this repository; see the data sources above.

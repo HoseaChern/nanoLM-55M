@@ -6,8 +6,8 @@
 
 ## 0. 环境与约定
 
-工作区根目录 `/home/changli/Documents/Python_project` 是一个 uv 工程, 已包含
-`pyproject.toml`、`uv.lock` 与 `.venv`; 本项目不建立独立环境.
+本仓库是一个独立 uv 工程, 根目录包含 `pyproject.toml`、`uv.lock` 与 `.venv`.
+运行时依赖只有 7 个包, 测试依赖 1 个, 见 `pyproject.toml`.
 
 | 项目 | 值 |
 | --- | --- |
@@ -19,23 +19,23 @@
 首次使用或依赖变化后, 在根目录执行:
 
 ```bash
-cd /home/changli/Documents/Python_project
+cd ~/Documents/nanoLM-55M
 uv sync
 ```
 
 约定:
 
-1. 所有命令在 `DeepLearning/Transformer/` 下执行; `python -m` 把当前目录加入
-   `sys.path`, 因此 `src` 可被导入.
-2. `uv run --project ../..` 指定根工程, 不创建第二个环境.
+1. 所有命令在仓库根目录执行; `python -m` 把当前目录加入 `sys.path`, 因此
+   `nanolm` 可被导入.
+2. `uv run` 使用仓库环境, 不依赖系统 Python.
 3. 若 shell 已 source ROS 2, pytest 会加载其插件并因缺少 `lark` 失败; 测试
    命令前加 `PYTHONPATH=`.
 
 环境自检:
 
 ```bash
-cd /home/changli/Documents/Python_project/DeepLearning/Transformer
-uv run --project ../.. python -m scripts.env_check
+cd ~/Documents/nanoLM-55M
+uv run python -m scripts.env_check
 ```
 
 验收: 五项检查(设备可用、CUDA 版本非空、计算能力 ≥ 8.0、bf16 可用、可见显存
@@ -46,8 +46,8 @@ uv run --project ../.. python -m scripts.env_check
 目的: 用两条独立路径核对参数量, 并实测 bf16 峰值算力.
 
 ```bash
-uv run --project ../.. python -m tools.count_params --verify-vertex
-uv run --project ../.. python -m tools.bench_peak --out experiments/run/m0.json
+uv run python -m tools.count_params --verify-vertex
+uv run python -m tools.bench_peak --out experiments/run/m0.json
 ```
 
 `--detail` 逐模块打印参数清单; `--out` 写入 JSON. `bench_peak` 的 `--size`、
@@ -73,19 +73,19 @@ mkdir -p data/tokenizer
 curl -L -o data/tokenizer/tokenizer.json \
     https://cdn.jsdelivr.net/gh/logitcai/tinybrain@main/tokenizer/tokenizer.json
 
-uv run --project ../.. --with modelscope modelscope download \
+uv run --with modelscope modelscope download \
     --dataset caiwangzsnm/tinybrain-dataset pretrain_nano.parquet --local_dir data
 ```
 
 先用 5000 篇冒烟, 再全量构建:
 
 ```bash
-uv run --project ../.. python -m scripts.prepare \
+uv run python -m scripts.prepare \
     --parquet data/pretrain_nano.parquet \
     --tokenizer data/tokenizer/tokenizer.json \
     --out data/tokens_smoke --limit 5000
 
-uv run --project ../.. python -m scripts.prepare \
+uv run python -m scripts.prepare \
     --parquet data/pretrain_nano.parquet \
     --tokenizer data/tokenizer/tokenizer.json \
     --out data/tokens
@@ -97,7 +97,7 @@ uv run --project ../.. python -m scripts.prepare \
 验收:
 
 ```bash
-PYTHONPATH= uv run --project ../.. pytest tests/test_data.py -q
+PYTHONPATH= uv run pytest tests/test_data.py -q
 ```
 
 测试重新读入 `stats.json` 与两个 memmap 并核对四条记账恒等式; 验证集占比为
@@ -108,8 +108,8 @@ $1\%\pm0.1\%$.
 目的: 验证形状、因果性、RoPE 相对性与参数量.
 
 ```bash
-PYTHONPATH= uv run --project ../.. pytest tests -q
-uv run --project ../.. python -m tools.count_params
+PYTHONPATH= uv run pytest tests -q
+uv run python -m tools.count_params
 ```
 
 验收: 63 项测试通过(含分类与 LoRA), 参数量为 55,326,720.
@@ -120,16 +120,16 @@ uv run --project ../.. python -m tools.count_params
 
 ```bash
 # 50 步冒烟
-uv run --project ../.. python -m scripts.train \
+uv run python -m scripts.train \
     --max-steps 50 --out out/m3_smoke --checkpoint-every 1000
 
 # 逐位续训测试
-PYTHONPATH= uv run --project ../.. pytest tests/test_checkpoint.py -q
+PYTHONPATH= uv run pytest tests/test_checkpoint.py -q
 
 # 200 步预算复核与汇总
-uv run --project ../.. python -m scripts.train \
+uv run python -m scripts.train \
     --max-steps 200 --out out/m3 --checkpoint-every 1000 --log-every 50
-uv run --project ../.. python -m tools.summarize_run \
+uv run python -m tools.summarize_run \
     --log out/m3/log.jsonl --out experiments/run/m3.json --skip 20
 ```
 
@@ -143,7 +143,7 @@ uv run --project ../.. python -m tools.summarize_run \
 校准(三组各 300 步, 约 1 h):
 
 ```bash
-uv run --project ../.. python -m scripts.lr_sweep --steps 300
+uv run python -m scripts.lr_sweep --steps 300
 ```
 
 结果写入 `experiments/run/lr_sweep.json`; 选定的峰值学习率写入
@@ -153,18 +153,18 @@ uv run --project ../.. python -m scripts.lr_sweep --steps 300
 
 ```bash
 # 第 1 夜: 0 -> 6000
-uv run --project ../.. python -m scripts.train \
+uv run python -m scripts.train \
     --max-steps 6000 --checkpoint-every 250 --log-every 200 --eval-every 2000 \
     2>&1 | tee experiments/run/run_$(date +%Y%m%d_%H%M).log
 
 # 第 2 夜: 6000 -> 12000
-uv run --project ../.. python -m scripts.train \
+uv run python -m scripts.train \
     --max-steps 12000 --resume latest \
     --checkpoint-every 250 --log-every 200 --eval-every 2000 \
     2>&1 | tee experiments/run/run_$(date +%Y%m%d_%H%M).log
 
 # 第 3 夜: 12000 -> 15274; 第 15274 步不是 250 的倍数, 退出时补存检查点
-uv run --project ../.. python -m scripts.train \
+uv run python -m scripts.train \
     --max-steps 15274 --resume latest \
     --checkpoint-every 250 --log-every 200 --eval-every 2000 \
     2>&1 | tee experiments/run/run_$(date +%Y%m%d_%H%M).log
@@ -177,13 +177,13 @@ uv run --project ../.. python -m scripts.train \
 训练结束后评估最终检查点并生成样例:
 
 ```bash
-uv run --project ../.. python -m scripts.evaluate \
+uv run python -m scripts.evaluate \
     --ckpt latest --out experiments/run/eval_final.json
 
-uv run --project ../.. python -m scripts.sample \
+uv run python -m scripts.sample \
     --ckpt latest --out experiments/run/samples-$(date +%Y-%m-%d).md
 
-uv run --project ../.. python -m tools.nightly_report \
+uv run python -m tools.nightly_report \
     --log out/log.jsonl --from-step 12001 --to-step 15274 --append
 ```
 
@@ -197,17 +197,17 @@ uv run --project ../.. python -m tools.nightly_report \
 目的: 比较 eager 与 `torch.compile` 的吞吐与显存.
 
 ```bash
-uv run --project ../.. python -m scripts.train \
+uv run python -m scripts.train \
     --max-steps 500 --checkpoint-every 1000 --log-every 50 --out out/speed_eager
-uv run --project ../.. python -m scripts.train \
+uv run python -m scripts.train \
     --max-steps 500 --checkpoint-every 1000 --log-every 50 --out out/speed_compile --compile
 
-uv run --project ../.. python -m tools.summarize_run \
+uv run python -m tools.summarize_run \
     --log out/speed_eager/log.jsonl --skip 20 --out experiments/speed/eager.json
-uv run --project ../.. python -m tools.summarize_run \
+uv run python -m tools.summarize_run \
     --log out/speed_compile/log.jsonl --skip 20 --out experiments/speed/compile.json
 
-uv run --project ../.. python -m scripts.profile_step \
+uv run python -m scripts.profile_step \
     --out experiments/run/profile.json
 ```
 
@@ -229,24 +229,24 @@ for i in 0 1 2 3 4; do
 done
 wait
 
-uv run --project ../.. python -m scripts.prepare_cls --source thucnews \
+uv run python -m scripts.prepare_cls --source thucnews \
     --raw-dir data/cls/raw --out data/cls_thucnews \
     --train 400 --val 120 --test 120 --max-len 512
 
 for variant in full probe random; do
   for seed in 0 1 2; do
-    uv run --project ../.. python -m scripts.finetune_cls --variant $variant \
+    uv run python -m scripts.finetune_cls --variant $variant \
         --seed $seed --data data/cls_thucnews \
         --out experiments/run/cls_thuc_${variant}_s${seed}.json
   done
 done
 
 for seed in 0 1 2; do
-  uv run --project ../.. python -m scripts.finetune_lora --seed $seed \
+  uv run python -m scripts.finetune_lora --seed $seed \
       --data data/cls_thucnews --out experiments/run/cls_thuc_lora_s${seed}.json
 done
 
-uv run --project ../.. python -m tools.aggregate_cls \
+uv run python -m tools.aggregate_cls \
     --pattern "experiments/run/cls_thuc_*.json" \
     --out experiments/run/m6_thucnews_summary.json
 ```
@@ -260,7 +260,7 @@ for split in train validation test; do
     "https://huggingface.co/datasets/lansinuote/ChnSentiCorp/resolve/refs%2Fconvert%2Fparquet/default/$split/0000.parquet"
 done
 
-uv run --project ../.. python -m scripts.prepare_cls --source chnsenticorp \
+uv run python -m scripts.prepare_cls --source chnsenticorp \
     --raw-dir data/cls_senti/raw --out data/cls_senti \
     --train 2000 --val 600 --test 600 --max-len 128
 ```
@@ -275,11 +275,10 @@ uv run --project ../.. python -m scripts.prepare_cls --source chnsenticorp \
 ## 8. 交付前检查
 
 ```bash
-uv run ruff format --check DeepLearning/Transformer
-uv run ruff check DeepLearning/Transformer
-PYTHONPATH= uv run --project ../.. pytest tests -q
-markdownlint-cli2 DeepLearning/Transformer/README.md DeepLearning/Transformer/README_EN.md \
-    DeepLearning/Transformer/docs/*.md
+uv run ruff format --check .
+uv run ruff check .
+PYTHONPATH= uv run pytest tests -q
+markdownlint-cli2 README.md README_EN.md docs/*.md
 ```
 
 预期: 格式化无差异, lint 无告警, 63 项测试通过, Markdown 0 报错.

@@ -7,8 +7,8 @@
 
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
-| `ModuleNotFoundError: No module named 'src'` | 不在 `Transformer/` 下执行, 或用 `python scripts/x.py` 而非 `-m` | 切到本目录, 用 `python -m` |
-| `uv run` 用了错误的解释器 | 漏掉 `--project ../..` | 补上该参数, 使用工作区根环境 |
+| `ModuleNotFoundError: No module named 'nanolm'` | 不在仓库根目录执行, 或用 `python scripts/x.py` 而非 `-m` | 切到仓库根目录, 用 `python -m` |
+| `uv run` 用了系统解释器 | 不在仓库根目录执行 | 切到仓库根目录后运行 `uv run` |
 | `torch.cuda.is_available()` 为 False | uv 解析到 CPU wheel | 检查 `torch.version.cuda`; 根目录 `uv sync --reinstall`, 核对 `pyproject.toml` 的 `pytorch-cu128` 源 |
 | `uv add` 报 429 | 镜像限流 | 等待后重试, 不改用手工 pip |
 | pytest 报 `No module named 'lark'` | shell 已 source ROS 2, 其 pytest 插件被加载 | 命令前加 `PYTHONPATH=` |
@@ -20,7 +20,7 @@
 | --- | --- | --- |
 | THUCNews 下载在中途停止 | 服务器主动断开连接 | 用 `-C -` 断点续传并循环重试; 多分片并行 |
 | 解码结果出现 `▁` | 分词器未配置 decoder | 阅读时替换为空格, 不影响训练 |
-| 解码结果出现 `<0x0A>` | 字节回退 token | `src/eval/sample.py` 已还原为字节再按 UTF-8 解码 |
+| 解码结果出现 `<0x0A>` | 字节回退 token | `nanolm/eval/sample.py` 已还原为字节再按 UTF-8 解码 |
 | 验证集占比偏离 1% | `--val-percent` 改动 | 恢复默认 1 |
 | 记账恒等式失败 | 写入中断或参数改动 | 删除 `data/tokens` 后重跑, 不手工修补 |
 
@@ -49,9 +49,9 @@
 ## 5. 诊断命令
 
 ```bash
-uv run --project ../.. python -m scripts.env_check
+uv run python -m scripts.env_check
 nvidia-smi --query-gpu=name,memory.used,memory.total,clocks.sm --format=csv
 tail -n 3 out/log.jsonl
 ls -lh out/ckpt_*.pt
-PYTHONPATH= uv run --project ../.. pytest tests -q
+PYTHONPATH= uv run pytest tests -q
 ```
