@@ -1,0 +1,63 @@
+恢复自 out/ckpt_0006000.pt: step=6000, blocks_seen=576000
+设备 cuda | 参数 55,326,720 | 有效 batch 98,208 token/步
+总步数 15,274 | 本次运行至 12,000 步
+step   6200 | loss 3.4104 | lr 1.00e-03 | grad 0.22 | 27692 tok/s
+step   6400 | loss 3.3380 | lr 1.00e-03 | grad 0.22 | 27647 tok/s
+step   6600 | loss 3.1413 | lr 1.00e-03 | grad 0.22 | 27693 tok/s
+step   6800 | loss 3.1438 | lr 1.00e-03 | grad 0.22 | 27666 tok/s
+step   7000 | loss 3.2471 | lr 1.00e-03 | grad 0.22 | 27742 tok/s
+step   7200 | loss 3.2648 | lr 1.00e-03 | grad 0.22 | 27684 tok/s
+step   7400 | loss 3.3120 | lr 1.00e-03 | grad 0.22 | 27676 tok/s
+step   7600 | loss 3.2227 | lr 1.00e-03 | grad 0.23 | 27725 tok/s
+step   7800 | loss 3.4526 | lr 1.00e-03 | grad 0.23 | 27762 tok/s
+step   8000 | loss 3.1609 | lr 1.00e-03 | grad 0.22 | 27742 tok/s
+step   8000 | val_loss 3.1849 (4.595 bit/token)
+step   8200 | loss 3.2569 | lr 1.00e-03 | grad 0.24 | 27729 tok/s
+step   8400 | loss 3.2084 | lr 1.00e-03 | grad 0.23 | 27645 tok/s
+step   8600 | loss 3.3031 | lr 1.00e-03 | grad 0.24 | 27733 tok/s
+step   8800 | loss 3.3499 | lr 1.00e-03 | grad 0.23 | 27660 tok/s
+step   9000 | loss 3.2153 | lr 1.00e-03 | grad 0.24 | 27677 tok/s
+step   9200 | loss 3.3755 | lr 1.00e-03 | grad 0.24 | 27754 tok/s
+step   9400 | loss 3.0119 | lr 1.00e-03 | grad 0.23 | 27665 tok/s
+step   9600 | loss 3.2269 | lr 1.00e-03 | grad 0.23 | 27692 tok/s
+step   9800 | loss 3.1125 | lr 1.00e-03 | grad 0.23 | 27750 tok/s
+step  10000 | loss 3.3749 | lr 1.00e-03 | grad 0.23 | 27768 tok/s
+step  10000 | val_loss 3.1512 (4.546 bit/token)
+step  10200 | loss 3.1633 | lr 1.00e-03 | grad 0.24 | 27754 tok/s
+step  10400 | loss 3.2149 | lr 1.00e-03 | grad 0.24 | 27781 tok/s
+step  10600 | loss 3.2785 | lr 1.00e-03 | grad 0.24 | 27698 tok/s
+step  10800 | loss 3.2256 | lr 1.00e-03 | grad 0.23 | 27756 tok/s
+step  11000 | loss 3.0967 | lr 1.00e-03 | grad 0.24 | 27789 tok/s
+step  11200 | loss 3.2273 | lr 1.00e-03 | grad 0.23 | 27754 tok/s
+step  11400 | loss 3.1388 | lr 1.00e-03 | grad 0.25 | 27755 tok/s
+step  11600 | loss 3.1637 | lr 1.00e-03 | grad 0.23 | 27713 tok/s
+step  11800 | loss 3.0688 | lr 1.00e-03 | grad 0.23 | 27686 tok/s
+step  12000 | loss 3.1674 | lr 1.00e-03 | grad 0.24 | 27790 tok/s
+step  12000 | val_loss 3.1250 (4.508 bit/token)
+训练结束: step=12000, blocks_seen=1152000
+使用步数 5980 (跳过 20 步)
+step time 中位数 3.544 s
+吞吐中位数       27711 tok/s
+显存峰值         6.16 GB
+有效算力         1.129e+13 FLOP/s
+MFU              0.402
+激活系数上界 c   69.9
+结果已写入 experiments/run/nightly_2026-11-21_6001-12000.json
+| 2026-11-21 | 6001-12000 | 5.91 | 27711 | 3.1250 | - |
+
+明细:
+  步数 6000, 墙钟 5.91 h, 吞吐 27711 tok/s
+  损失 3.0518 -> 3.1674, 显存峰值 6.16 GB, 梯度峰值 0.94
+已追加到 experiments/logs/nightly.md
+10 秒后关机, 按 Ctrl-C 取消
+  10 ...
+  9 ...
+  8 ...
+  7 ...
+  6 ...
+  5 ...
+  4 ...
+  3 ...
+  2 ...
+  1 ...
+执行 systemctl poweroff

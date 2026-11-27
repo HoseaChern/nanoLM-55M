@@ -1,0 +1,36 @@
+设备 cuda | 参数 55,326,720 | 有效 batch 98,208 token/步
+总步数 15,274 | 本次运行至 6,000 步
+step    200 | loss 6.0841 | lr 6.63e-04 | grad 0.75 | 27759 tok/s
+step    400 | loss 5.1215 | lr 1.00e-03 | grad 0.58 | 27783 tok/s
+step    600 | loss 4.2502 | lr 1.00e-03 | grad 0.40 | 27674 tok/s
+step    800 | loss 4.0821 | lr 1.00e-03 | grad 0.36 | 27729 tok/s
+step   1000 | loss 3.8803 | lr 1.00e-03 | grad 0.31 | 27540 tok/s
+step   1200 | loss 3.5709 | lr 1.00e-03 | grad 0.30 | 27664 tok/s
+step   1400 | loss 3.6693 | lr 1.00e-03 | grad 0.28 | 27536 tok/s
+step   1600 | loss 3.7020 | lr 1.00e-03 | grad 0.28 | 27556 tok/s
+step   1800 | loss 3.5423 | lr 1.00e-03 | grad 0.26 | 27560 tok/s
+step   2000 | loss 3.5619 | lr 1.00e-03 | grad 0.26 | 27484 tok/s
+step   2000 | val_loss 3.5225 (5.082 bit/token)
+step   2200 | loss 3.5092 | lr 1.00e-03 | grad 0.24 | 27695 tok/s
+step   2400 | loss 3.4415 | lr 1.00e-03 | grad 0.24 | 27740 tok/s
+step   2600 | loss 3.3386 | lr 1.00e-03 | grad 0.25 | 27762 tok/s
+step   2800 | loss 3.6412 | lr 1.00e-03 | grad 0.23 | 27688 tok/s
+step   3000 | loss 3.2684 | lr 1.00e-03 | grad 0.24 | 27713 tok/s
+step   3200 | loss 3.5270 | lr 1.00e-03 | grad 0.23 | 27771 tok/s
+step   3400 | loss 3.3536 | lr 1.00e-03 | grad 0.23 | 27728 tok/s
+step   3600 | loss 3.4867 | lr 1.00e-03 | grad 0.23 | 27812 tok/s
+step   3800 | loss 3.5141 | lr 1.00e-03 | grad 0.22 | 27783 tok/s
+step   4000 | loss 3.4624 | lr 1.00e-03 | grad 0.22 | 27825 tok/s
+step   4000 | val_loss 3.3210 (4.791 bit/token)
+step   4200 | loss 3.4079 | lr 1.00e-03 | grad 0.24 | 27737 tok/s
+step   4400 | loss 3.3739 | lr 1.00e-03 | grad 0.22 | 27678 tok/s
+step   4600 | loss 3.2048 | lr 1.00e-03 | grad 0.22 | 27646 tok/s
+step   4800 | loss 3.3710 | lr 1.00e-03 | grad 0.22 | 27659 tok/s
+step   5000 | loss 3.5143 | lr 1.00e-03 | grad 0.23 | 27639 tok/s
+step   5200 | loss 3.2823 | lr 1.00e-03 | grad 0.22 | 27720 tok/s
+step   5400 | loss 3.2571 | lr 1.00e-03 | grad 0.22 | 27792 tok/s
+step   5600 | loss 3.3953 | lr 1.00e-03 | grad 0.23 | 27730 tok/s
+step   5800 | loss 3.4036 | lr 1.00e-03 | grad 0.22 | 27706 tok/s
+step   6000 | loss 3.3998 | lr 1.00e-03 | grad 0.23 | 27745 tok/s
+step   6000 | val_loss 3.2336 (4.665 bit/token)
+训练结束: step=6000, blocks_seen=576000

@@ -1,7 +1,7 @@
 """命令行入口: 架构消融.
 
 每个变体在相同的 token 预算、数据顺序与学习率下训练, 结束时报告训练损失与
-验证损失. 结果写入 experiments/logs/ablation-<日期>.json.
+验证损失. 结果写入 experiments/logs/m8/ablation-<日期>.json.
 """
 
 from __future__ import annotations
@@ -102,7 +102,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         results.append(result)
 
-    out_path = args.out or Path("experiments/logs") / f"ablation-{date.today().isoformat()}.json"
+    out_path = args.out or Path("experiments/logs/m8") / f"ablation-{date.today().isoformat()}.json"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "seed": train_config.seed,

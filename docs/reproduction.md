@@ -183,16 +183,11 @@ uv run python -m scripts.evaluate \
 uv run python -m scripts.sample \
     --ckpt latest --out experiments/run/samples-$(date +%Y-%m-%d).md
 
-# 采样默认使用 KV cache; --no-cache 用于对照
-uv run python -m scripts.benchmark_generate \
-    --prompt "这是一段用于测试长上下文推理速度的中文文本, 内容本身不重要。" \
-    --prompt-repeats 30 --max-new-tokens 32 --out experiments/run/kv_bench.json
-
 uv run python -m tools.nightly_report \
     --log out/log.jsonl --from-step 12001 --to-step 15274 --append
 ```
 
-产物: `out/ckpt_0015274.pt`, `out/log.jsonl`, `experiments/logs/nightly.md`.
+产物: `out/ckpt_0015274.pt`, `out/log.jsonl`, `experiments/logs/m4/nightly.md`.
 
 验收: 验证损失比 $H_1$ 低至少 0.5 bit/token; 每夜恢复后前 20 步与上一夜末
 20 步的平均损失相差小于 0.02; 生成样例从重复字符过渡到局部词组.
@@ -277,31 +272,58 @@ uv run python -m scripts.prepare_cls --source chnsenticorp \
 验收: 全参微调的 macro-F1 高于随机初始化基线, 且差距大于两者标准差的较大者;
 测试集只评估一次.
 
-## 8. 可视化
+## 8. M7 推理与基准
 
-生成报告用图: 注意力热图、RoPE 相对位置、预训练损失、分类混淆矩阵. 输入
-只读, 输出写入 `docs/figures/`:
+采样默认使用 KV cache, `--no-cache` 关闭缓存用于对照:
 
 ```bash
-uv run python -m scripts.visualize --out-dir docs/figures
+uv run python -m scripts.sample --ckpt latest --no-cache
+
+uv run python -m scripts.benchmark_generate \
+    --prompt "这是一段用于测试长上下文推理速度的中文文本, 内容本身不重要。" \
+    --prompt-repeats 30 --max-new-tokens 32 \
+    --out experiments/logs/m7/kv-cache.json
+
+# 固定生成 32 token, 扫描 prompt 长度; prompt + 生成长度不得超过 1024
+uv run python -m scripts.benchmark_generate \
+    --sweep 128 256 512 768 960 --max-new-tokens 32 \
+    --out experiments/logs/m7/throughput-vs-context.json
 ```
 
-可用 `--figures attention rope loss confusion` 选择子集; `--prompt` 与
-`--max-seq-len` 控制注意力图的输入; `--layer` 选择层号(默认最后一层).
+验收: 带缓存与整段重算在相同前缀上的 logits 一致, 由
+`tests/test_cache.py` 保证; 缓存吞吐不随上下文显著下降.
 
-## 9. 架构消融
+## 9. M8 架构消融
 
-五个到七个变体在相同 token 预算、数据顺序与学习率下各跑 120 步:
+七个变体在相同 token 预算、数据顺序与学习率下各跑 120 步:
 
 ```bash
 uv run python -m scripts.ablate --steps 120 --compile \
-    --out experiments/logs/ablation-$(date +%Y-%m-%d).json
+    --out experiments/logs/m8/ablation-$(date +%Y-%m-%d).json
+
+# 第二种子用于估计噪声
+uv run python -m scripts.ablate --variants baseline gelu --seed 20261128 \
+    --steps 120 --compile --out experiments/logs/m8/ablation-seed2-$(date +%Y-%m-%d).json
 ```
 
 `--variants` 可选 `baseline post_ln layernorm no_rope no_qk_norm gelu untied`.
 变体只用于对照, 不进入主实现.
 
-## 10. 交付前检查
+## 10. M9 可视化
+
+图类: 注意力热图与逐层对照、RoPE 相对位置、预训练损失、混淆矩阵、逐类
+F1、推理吞吐与消融. 输入只读, 输出写入 `docs/figures/`:
+
+```bash
+uv run python -m scripts.visualize --out-dir docs/figures
+```
+
+可用 `--figures` 选择子集(`attention layers rope loss confusion per_class
+throughput ablation`); `--prompt` 与 `--max-seq-len` 控制注意力图的输入;
+`--layer` 选择单层图, 默认最后一层. 逐类 F1 读取
+`experiments/logs/m6/raw/`, 吞吐与消融分别读取 `m7/` 与 `m8/`.
+
+## 11. 交付前检查
 
 ```bash
 uv run ruff format --check .

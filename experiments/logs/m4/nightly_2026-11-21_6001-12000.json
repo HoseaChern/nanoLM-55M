@@ -1,0 +1,14 @@
+{
+  "steps_logged": 6000,
+  "steps_used": 5980,
+  "skip": 20,
+  "median_step_time_s": 3.5440433919993666,
+  "median_tokens_per_s": 27710.721663780365,
+  "peak_mem_gb": 6.158835712,
+  "params": 55326720,
+  "c_tok_flops": 407384064,
+  "p_eff_flops": 11288906407763.688,
+  "c_estimate": 69.91973498425111,
+  "peak_tflops": 28.081502438641113,
+  "mfu": 0.4020050719305447
+}

@@ -1,0 +1,47 @@
+恢复自 out/ckpt_0012000.pt: step=12000, blocks_seen=1152000
+设备 cuda | 参数 55,326,720 | 有效 batch 98,208 token/步
+总步数 15,274 | 本次运行至 15,274 步
+step  12200 | loss 3.2173 | lr 1.00e-03 | grad 0.25 | 27511 tok/s
+step  12400 | loss 3.1529 | lr 9.47e-04 | grad 0.24 | 27599 tok/s
+step  12600 | loss 3.1430 | lr 8.88e-04 | grad 0.23 | 27349 tok/s
+step  12800 | loss 3.0987 | lr 8.29e-04 | grad 0.24 | 27608 tok/s
+step  13000 | loss 3.1133 | lr 7.70e-04 | grad 0.24 | 27546 tok/s
+step  13200 | loss 3.0941 | lr 7.11e-04 | grad 0.23 | 27355 tok/s
+step  13400 | loss 3.1356 | lr 6.53e-04 | grad 0.23 | 27606 tok/s
+step  13600 | loss 3.0516 | lr 5.94e-04 | grad 0.23 | 27620 tok/s
+step  13800 | loss 3.1699 | lr 5.35e-04 | grad 0.24 | 27778 tok/s
+step  14000 | loss 2.9857 | lr 4.76e-04 | grad 0.23 | 27673 tok/s
+step  14000 | val_loss 3.0132 (4.347 bit/token)
+step  14200 | loss 2.9836 | lr 4.17e-04 | grad 0.23 | 27752 tok/s
+step  14400 | loss 3.0990 | lr 3.58e-04 | grad 0.24 | 27673 tok/s
+step  14600 | loss 3.0273 | lr 2.99e-04 | grad 0.23 | 27794 tok/s
+step  14800 | loss 2.9065 | lr 2.40e-04 | grad 0.23 | 27753 tok/s
+step  15000 | loss 2.9982 | lr 1.81e-04 | grad 0.24 | 27806 tok/s
+step  15200 | loss 2.9741 | lr 1.22e-04 | grad 0.23 | 27720 tok/s
+训练结束: step=15274, blocks_seen=1466304
+使用步数 3254 (跳过 20 步)
+step time 中位数 3.543 s
+吞吐中位数       27718 tok/s
+显存峰值         6.16 GB
+有效算力         1.129e+13 FLOP/s
+MFU              0.402
+激活系数上界 c   69.9
+结果已写入 experiments/run/nightly_2026-11-22_12001-15274.json
+| 2026-11-22 | 12001-15274 | 3.22 | 27718 | 3.0132 | - |
+
+明细:
+  步数 3274, 墙钟 3.22 h, 吞吐 27718 tok/s
+  损失 3.2476 -> 2.9413, 显存峰值 6.16 GB, 梯度峰值 0.37
+已追加到 experiments/logs/nightly.md
+10 秒后关机, 按 Ctrl-C 取消
+  10 ...
+  9 ...
+  8 ...
+  7 ...
+  6 ...
+  5 ...
+  4 ...
+  3 ...
+  2 ...
+  1 ...
+执行 systemctl poweroff

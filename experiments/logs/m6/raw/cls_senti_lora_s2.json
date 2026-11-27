@@ -1,0 +1,57 @@
+{
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.5461708984375,
+      "val_accuracy": 0.8365465213746857,
+      "val_macro_f1": 0.8364288350999314,
+      "lr": 0.00014285714285714287
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.3271105117797852,
+      "val_accuracy": 0.8524727577535625,
+      "val_macro_f1": 0.852202656815763,
+      "lr": 7.142857142857142e-05
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.28499871826171874,
+      "val_accuracy": 0.8642078792958927,
+      "val_macro_f1": 0.8641864086621167,
+      "lr": 0.0
+    }
+  ],
+  "best_epoch": 3,
+  "test": {
+    "accuracy": 0.87248322147651,
+    "macro_f1": 0.8724315068493151,
+    "confusion_matrix": [
+      [
+        508,
+        84
+      ],
+      [
+        68,
+        532
+      ]
+    ],
+    "num_samples": 1192
+  },
+  "elapsed_s": 31.671730656999898,
+  "trainable_params": 198146,
+  "total_params": 55524866,
+  "variant": "lora",
+  "seed": 2,
+  "checkpoint": "out/ckpt_0015274.pt",
+  "lora": {
+    "rank": 8,
+    "alpha": 16.0,
+    "targets": [
+      "q_proj",
+      "v_proj"
+    ],
+    "replaced_layers": 24
+  },
+  "trainable_ratio": 0.0035685993370970044
+}

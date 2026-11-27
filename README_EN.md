@@ -4,7 +4,8 @@ A from-scratch PyTorch implementation of a 55,326,720-parameter decoder-only
 language model, trained on a single RTX 4060 Laptop GPU (8 GB). The project
 covers 1.50 B tokens of pretraining, generation samples, and fine-tuning on two
 Chinese classification tasks. Implementation and experiments were completed on
-2026-11-22; the code is frozen at tag `m6-complete`.
+2026-11-22 and frozen at tag `m6-complete`; M7–M9 (inference,
+ablation, visualization) were added on 2026-11-27.
 
 ## Key results
 
@@ -29,7 +30,7 @@ PYTHONPATH= uv run pytest tests -q
 ```
 
 Expected: five environment checks pass; 55,326,720 parameters and the public
-baseline 33,924,224 both reproduce; 63 tests pass. The full pipeline is in
+baseline 33,924,224 both reproduce; 75 tests pass. The full pipeline is in
 `docs/reproduction.md` (Chinese).
 
 ## Environment
@@ -50,7 +51,7 @@ nanoLM-55M/
 ├── nanolm/         data / models / train / eval
 ├── scripts/        command-line entry points
 ├── tools/          parameter count, benchmarks, summaries
-├── tests/          63 unit tests
+├── tests/          75 unit tests
 ├── experiments/    run (mutable) / logs (read-only archive)
 ├── data/           raw data and token blocks (not versioned)
 └── out/            checkpoints and logs (not versioned)
@@ -63,7 +64,8 @@ nanoLM-55M/
 | [docs/index.md](docs/index.md) | Reading guide and document dependencies |
 | [docs/design.md](docs/design.md) | Assumptions, formulas, architecture, training design |
 | [docs/reproduction.md](docs/reproduction.md) | Stage-by-stage commands and acceptance |
-| [docs/experiments.md](docs/experiments.md) | Measured M0–M6 records and criteria |
+| [docs/experiments.md](docs/experiments.md) | Measured M0–M9 records and criteria |
+| [docs/report/report.pdf](docs/report/report.pdf) | Full report (PDF) |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | Environment and runtime issues |
 | [docs/references.md](docs/references.md) | References |
 | [README.md](README.md) | Chinese version of this file |

@@ -116,7 +116,7 @@ def collect_session(args: argparse.Namespace, start_step: int, end_step: int) ->
     """汇总本段日志并追加每夜记录.
 
     两个工具都以模块入口调用, 与手动执行 `python -m tools.<name>` 等价;
-    汇总文件写到 experiments/run, 记录行追加到 experiments/logs/nightly.md.
+    汇总文件写到 experiments/run, 记录行追加到 experiments/logs/m4/nightly.md.
     """
     if end_step <= start_step:
         print("本段没有新的训练步, 跳过数据收集")

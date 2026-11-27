@@ -2,7 +2,8 @@
 
 在单张 RTX 4060 Laptop(8 GB)上, 以 PyTorch 从零实现一个 55,326,720 参数的
 Decoder-only 语言模型, 完成 1.50 B token 预训练、生成样例与两个中文分类任务
-的微调对照. 实现与实验于 2026-11-22 完成, 代码冻结在 tag `m6-complete`.
+的微调对照. M0–M6 于 2026-11-22 完成并冻结在 tag `m6-complete`;
+M7–M9(推理、消融与可视化)于 2026-11-27 追加.
 
 ## 关键结果
 
@@ -27,7 +28,7 @@ PYTHONPATH= uv run pytest tests -q
 ```
 
 预期: 环境五项检查为 OK; 参数量 55,326,720 与公开基线 33,924,224 均复算一致;
-63 项测试通过. 完整流程见 `docs/reproduction.md`.
+75 项测试通过. 完整流程见 `docs/reproduction.md`.
 
 ## 环境
 
@@ -47,7 +48,7 @@ nanoLM-55M/
 ├── nanolm/         data / models / train / eval
 ├── scripts/        命令行入口
 ├── tools/          计数、标定、汇总
-├── tests/          63 项单元测试
+├── tests/          75 项单元测试
 ├── experiments/    run(可变输出) / logs(只读归档)
 ├── data/           原始数据与 token 块(不入库)
 └── out/            检查点与日志(不入库)
@@ -60,7 +61,8 @@ nanoLM-55M/
 | [docs/index.md](docs/index.md) | 阅读入口与文档依赖关系 |
 | [docs/design.md](docs/design.md) | 假设、公式、架构与训练设计 |
 | [docs/reproduction.md](docs/reproduction.md) | 分阶段命令与验收 |
-| [docs/experiments.md](docs/experiments.md) | M0–M6 实测记录与判据 |
+| [docs/experiments.md](docs/experiments.md) | M0–M9 实测记录与判据 |
+| [docs/report/report.pdf](docs/report/report.pdf) | 总报告(PDF) |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | 环境与运行故障 |
 | [docs/references.md](docs/references.md) | 参考文献 |
 | [README_EN.md](README_EN.md) | 本文件的英文版 |

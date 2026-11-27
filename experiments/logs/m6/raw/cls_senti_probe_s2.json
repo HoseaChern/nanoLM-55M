@@ -1,0 +1,51 @@
+{
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.646901611328125,
+      "val_accuracy": 0.6873428331936295,
+      "val_macro_f1": 0.6873393182985499,
+      "lr": 0.00014285714285714287
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.581349853515625,
+      "val_accuracy": 0.71081307627829,
+      "val_macro_f1": 0.7107472284203313,
+      "lr": 7.142857142857142e-05
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.5618675537109376,
+      "val_accuracy": 0.7141659681475272,
+      "val_macro_f1": 0.713811260758995,
+      "lr": 0.0
+    }
+  ],
+  "best_epoch": 3,
+  "test": {
+    "accuracy": 0.738255033557047,
+    "macro_f1": 0.7382078659278282,
+    "confusion_matrix": [
+      [
+        448,
+        144
+      ],
+      [
+        168,
+        432
+      ]
+    ],
+    "num_samples": 1192
+  },
+  "elapsed_s": 15.244453158000397,
+  "trainable_params": 1538,
+  "total_params": 55328258,
+  "variant": "probe",
+  "seed": 2,
+  "checkpoint": "out/ckpt_0015274.pt",
+  "num_classes": 2,
+  "batch_size": 16,
+  "lr": 0.0002,
+  "max_len": 128
+}

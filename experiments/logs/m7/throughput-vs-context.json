@@ -1,0 +1,69 @@
+{
+  "checkpoint": "out/ckpt_0015274.pt",
+  "global_step": 15274,
+  "max_new_tokens": 32,
+  "repeats": 3,
+  "device": "cuda",
+  "points": [
+    {
+      "prompt_tokens": 128,
+      "cache": {
+        "seconds": 0.14008639299936476,
+        "tokens_per_s": 228.43046576368846
+      },
+      "recompute": {
+        "seconds": 0.1646371189999627,
+        "tokens_per_s": 194.36686085357974
+      },
+      "speedup": 1.1752541804735401
+    },
+    {
+      "prompt_tokens": 256,
+      "cache": {
+        "seconds": 0.13955934999830788,
+        "tokens_per_s": 229.29312869677304
+      },
+      "recompute": {
+        "seconds": 0.25550103999921703,
+        "tokens_per_s": 125.24410859579305
+      },
+      "speedup": 1.8307697764593696
+    },
+    {
+      "prompt_tokens": 512,
+      "cache": {
+        "seconds": 0.1447656990003452,
+        "tokens_per_s": 221.04683789717132
+      },
+      "recompute": {
+        "seconds": 0.4552837979990727,
+        "tokens_per_s": 70.28583081725472
+      },
+      "speedup": 3.144970121672172
+    },
+    {
+      "prompt_tokens": 768,
+      "cache": {
+        "seconds": 0.15265915700001642,
+        "tokens_per_s": 209.61729796527408
+      },
+      "recompute": {
+        "seconds": 0.6531454089999897,
+        "tokens_per_s": 48.993684345105
+      },
+      "speedup": 4.278455494156302
+    },
+    {
+      "prompt_tokens": 960,
+      "cache": {
+        "seconds": 0.16527570499965805,
+        "tokens_per_s": 193.61587354938953
+      },
+      "recompute": {
+        "seconds": 0.8156368480013043,
+        "tokens_per_s": 39.23314656322249
+      },
+      "speedup": 4.935007525776349
+    }
+  ]
+}

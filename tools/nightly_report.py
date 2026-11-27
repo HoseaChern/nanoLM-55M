@@ -8,7 +8,7 @@
 用法:
     # 只打印, 不写入
     python -m tools.nightly_report --log out/log.jsonl --from-step 6001 --to-step 12000
-    # 追加到 experiments/logs/nightly.md
+    # 追加到 experiments/logs/m4/nightly.md
     python -m tools.nightly_report --log out/log.jsonl --from-step 6001 --to-step 12000 --append
 
 步数范围以 global_step 为准 (绝对步数). 省略 --from-step 时取日志首步,
@@ -114,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--date", default=date.today().isoformat())
     parser.add_argument("--note", default="", help="追加到异常列的说明")
     parser.add_argument("--append", action="store_true", help="追加到 --path 指向的文件")
-    parser.add_argument("--path", type=Path, default=Path("experiments/logs/nightly.md"))
+    parser.add_argument("--path", type=Path, default=Path("experiments/logs/m4/nightly.md"))
     args = parser.parse_args(argv)
 
     records = read_records(args.log)

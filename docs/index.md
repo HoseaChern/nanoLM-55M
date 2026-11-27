@@ -12,6 +12,7 @@
 | 核对实测数值、判据与偏差 | [experiments.md](experiments.md) |
 | 排查环境或运行故障 | [troubleshooting.md](troubleshooting.md) |
 | 查文献 | [references.md](references.md) |
+| 阅读总报告 | [report/report.pdf](report/report.pdf) |
 
 依赖关系为 `design → reproduction → experiments`; `troubleshooting` 与
 `references` 可随时查阅.
@@ -19,8 +20,8 @@
 ## 文档约定
 
 1. 可执行命令只出现在 `reproduction.md`, 其他文档通过锚点引用.
-2. 数值的唯一来源是 `../experiments/logs/` 下的归档文件, `experiments.md`
-   负责汇总并链接到对应文件.
+2. 数值的唯一来源是 `../experiments/logs/mN/` 下的归档文件, `experiments.md`
+   负责汇总并链接到对应文件; 阶段目录只放归档, 临时输出写 `../experiments/run/`.
 3. 机器相关参数集中在 `reproduction.md` 的环境一节, 换机时只改该处.
 4. 项目顶层说明见 `../README.md`, 英文版为 `../README_EN.md`.
 5. `../experiments/logs/decisions.md` 写于项目进行期间, 其中"计划书 X 节"指
@@ -43,11 +44,11 @@
 | `scripts/lr_sweep.py` | 学习率校准 | 用户直接(§5) |
 | `scripts/evaluate.py` | 验证损失 | 用户直接(§5) |
 | `scripts/sample.py` | 生成样例 | 用户直接(§5);`--no-cache` 可关缓存 |
-| `scripts/benchmark_generate.py` | KV cache 推理基准 | 用户直接(§5) |
+| `scripts/benchmark_generate.py` | KV cache 推理基准与长度扫描 | 用户直接(§8) |
 | `scripts/profile_step.py` | 逐组件计时 | 用户直接(§6) |
 | `scripts/finetune_cls.py` | 分类微调 | 用户直接(§7) |
 | `scripts/finetune_lora.py` | LoRA 微调 | 用户直接(§7) |
-| `scripts/visualize.py` | 生成报告用图 | 用户直接(§8) |
+| `scripts/visualize.py` | 生成报告用图 | 用户直接(§10) |
 | `scripts/ablate.py` | 架构消融(支持 `--seed` 噪声对照) | 用户直接(§9) |
 
 ### 工具
@@ -85,7 +86,7 @@
 | `nanolm/eval/loader.py` | 检查点加载与配置核对 | evaluate、sample、benchmark |
 | `nanolm/eval/sample.py` | 采样(含缓存路径) | `scripts/sample.py`、`benchmark_generate.py` |
 | `nanolm/eval/metrics.py` | 准确率、macro-F1、混淆矩阵 | 微调循环;`tools/aggregate_cls.py` |
-| `nanolm/eval/attention_viz.py` | 注意力、RoPE、损失与混淆矩阵绘图 | `scripts/visualize.py`;`tests/test_viz.py` |
+| `nanolm/eval/attention_viz.py` | 注意力、RoPE、损失、混淆矩阵、逐类 F1、吞吐与消融绘图 | `scripts/visualize.py`;`tests/test_viz.py` |
 | `nanolm/models/ablation.py` | 消融变体构造 | `scripts/ablate.py`;`tests/test_ablation.py` |
 | `conftest.py` | pytest 导入根 | pytest 间接 |
 
@@ -98,5 +99,7 @@
 | `.markdownlint.json` | Markdown 规则 |
 | `.github/workflows/lint.yml` | CI: ruff 与 markdownlint |
 | `configs/*.yaml` | 模型、预训练、微调配置 |
-| `tests/*.py` | 74 项单元测试(含缓存、绘图与消融) |
+| `tests/*.py` | 75 项单元测试(含缓存、绘图与消融) |
 | `docs/figures/*.png` | 报告用图, 由 `scripts/visualize.py` 生成 |
+| `docs/report/report.tex` | 总报告源文件(xelatex) |
+| `docs/report/report.pdf` | 总报告编译产物 |
