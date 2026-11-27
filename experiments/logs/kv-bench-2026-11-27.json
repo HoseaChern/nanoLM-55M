@@ -1,0 +1,17 @@
+{
+  "checkpoint": "out/ckpt_0015274.pt",
+  "global_step": 15274,
+  "prompt": "这是一段用于测试长上下文推理速度的中文文本, 内容本身不重要。",
+  "max_new_tokens": 32,
+  "repeats": 3,
+  "device": "cuda",
+  "cache": {
+    "seconds": 0.145034590999785,
+    "tokens_per_s": 220.63702030950284
+  },
+  "recompute": {
+    "seconds": 0.4891404869995313,
+    "tokens_per_s": 65.4208777447422
+  },
+  "speedup": 3.372578111384865
+}

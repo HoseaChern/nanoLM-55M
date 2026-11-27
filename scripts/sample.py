@@ -1,6 +1,6 @@
 """命令行入口: 用检查点生成样例.
 
-样例用于设计说明 9 节的"生成样例"观察量: 固定 prompt, 比较不同训练阶段的
+样例用于设计说明 10 节的"生成样例"观察量: 固定 prompt, 比较不同训练阶段的
 输出是否从重复字符过渡到局部词组.
 """
 
@@ -36,6 +36,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--temperature", type=float, default=0.8)
     parser.add_argument("--top-k", type=int, default=50)
     parser.add_argument("--seed", type=int, default=20261122)
+    parser.add_argument("--no-cache", action="store_true", help="每步重算整段, 用于与 KV cache 对照")
     parser.add_argument("--prompts", nargs="+", default=None)
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args(argv)
@@ -70,6 +71,7 @@ def main(argv: list[str] | None = None) -> int:
             context_length=config.context_length,
             device=device,
             eos_id=eos_id,
+            use_cache=not args.no_cache,
         )
         completion = decode(tokenizer, output_ids[len(prompt_ids) :])
         print(f"\n[prompt] {prompt}\n[output] {completion}")

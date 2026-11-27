@@ -12,6 +12,7 @@ Decoder-only 语言模型, 完成 1.50 B token 预训练、生成样例与两个
 | 预训练 | 1.50 B token, 15,274 步, 15.04 h, 27.7 K tok/s |
 | 验证损失 | 2.9349 nats/token = 4.2342 bit/token(语料 $H_1$ = 11.8063) |
 | 编译加速 | 吞吐 1.82 倍, 峰值显存 6.16 → 3.93 GB |
+| 推理缓存 | KV cache 3.37 倍(600 token 上下文) |
 | THUCNews 14 类 | 全参微调 macro-F1 0.9381 ± 0.0009 |
 | ChnSentiCorp 2 类 | 全参微调 macro-F1 0.9150 ± 0.0071 |
 

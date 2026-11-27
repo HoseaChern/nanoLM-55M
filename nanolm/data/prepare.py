@@ -210,7 +210,7 @@ def unigram_entropy_bits(counts: np.ndarray) -> float:
         H1 = -sum_v p_v * log2(p_v),  p_v = count_v / sum(counts).
 
     这是"不看上下文"的最优预测. 模型损失必须明显低于它, 才能说明学到了
-    上下文依赖; 设计说明 9 节以该值作为验收参照.
+    上下文依赖; 设计说明 10 节以该值作为验收参照.
     """
     total = int(counts.sum())
     if total == 0:

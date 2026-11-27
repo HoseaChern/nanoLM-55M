@@ -1,6 +1,6 @@
 """自回归采样.
 
-解码规则 (设计说明 9 节):
+解码规则 (设计说明 10 节):
     给定前缀 $x_{<t}$, 模型输出 $p(\\cdot | x_{<t})$. 采样时先用温度缩放
     logits, 再保留概率最高的 k 个候选, 最后按归一化概率抽样:
 
@@ -61,15 +61,28 @@ def generate(
     context_length: int,
     device: torch.device,
     eos_id: int | None = None,
+    use_cache: bool = True,
 ) -> list[int]:
-    """从 prompt_ids 出发采样, 返回完整序列(含前缀)."""
+    """从 prompt_ids 出发采样, 返回完整序列(含前缀).
+
+    use_cache=True 时只把新 token 送入模型, 历史 K/V 复用; False 时每个
+    新 token 都重新前向整段窗口, 用于对照.
+    """
     model.eval()
     ids = list(prompt_ids)
+    caches = None
+
+    if use_cache:
+        window = ids[-context_length:]
+        logits, caches = model.forward_cached(torch.tensor([window], dtype=torch.long, device=device))
+    else:
+        logits = None
 
     for _ in range(max_new_tokens):
-        window = ids[-context_length:]
-        inputs = torch.tensor([window], dtype=torch.long, device=device)
-        logits, _ = model(inputs)
+        if not use_cache:
+            window = ids[-context_length:]
+            logits, _ = model(torch.tensor([window], dtype=torch.long, device=device))
+
         next_logits = logits[0, -1].float()
 
         if temperature <= 0:
@@ -86,5 +99,11 @@ def generate(
         ids.append(next_id)
         if eos_id is not None and next_id == eos_id:
             break
+
+        if use_cache:
+            logits, caches = model.forward_cached(
+                torch.tensor([[next_id]], dtype=torch.long, device=device),
+                past=caches,
+            )
 
     return ids

@@ -56,10 +56,20 @@ class DecoderBlock(nn.Module):
         self.norm2 = RMSNorm(d_model, rms_norm_eps)
         self.ffn = SwiGLU(d_model, ffn_hidden)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """输入输出均为 (B, T, d_model)."""
+    def forward(
+        self,
+        x: torch.Tensor,
+        *,
+        past: tuple[torch.Tensor, torch.Tensor] | None = None,
+        use_cache: bool = False,
+    ) -> torch.Tensor | tuple[torch.Tensor, tuple[torch.Tensor, torch.Tensor]]:
+        """输入输出均为 (B, T, d_model); use_cache 时同时返回注意力的 K/V."""
         # 子层 1: 先归一化再进入注意力, 结果加回残差
-        x = x + self.attn(self.norm1(x))
+        if use_cache:
+            attn_out, present = self.attn(self.norm1(x), past=past, use_cache=True)
+            x = x + attn_out
+        else:
+            x = x + self.attn(self.norm1(x))
         # 子层 2: 同样先归一化再进入前馈
         x = x + self.ffn(self.norm2(x))
-        return x
+        return (x, present) if use_cache else x

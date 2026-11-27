@@ -14,6 +14,7 @@ Chinese classification tasks. Implementation and experiments were completed on
 | Pretraining | 1.50 B tokens, 15,274 steps, 15.04 h, 27.7 K tok/s |
 | Validation loss | 2.9349 nats/token = 4.2342 bit/token (corpus $H_1$ = 11.8063) |
 | Compilation speedup | 1.82x throughput, peak memory 6.16 → 3.93 GB |
+| Inference cache | 3.37x with KV cache (600-token context) |
 | THUCNews (14 classes) | full fine-tuning macro-F1 0.9381 ± 0.0009 |
 | ChnSentiCorp (2 classes) | full fine-tuning macro-F1 0.9150 ± 0.0071 |
 

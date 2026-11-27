@@ -171,7 +171,20 @@ RMSNorm 0.17 ms、嵌入 0.03 ms. 归档:
 两个任务的随机初始化基线都超过 0.86, 说明 55 M 容量对这两类任务偏充足;
 线性探针均明显低于随机初始化全参微调, 收益主要来自微调对骨干的适配.
 
-## 9. 偏差与限制
+## 9. 推理基准
+
+600 token prompt, 生成 32 token, 取三次最小值:
+
+| 实现 | 耗时 | 吞吐 |
+| --- | --- | --- |
+| KV cache | 0.145 s | 220.6 tok/s |
+| 整段重算 | 0.489 s | 65.4 tok/s |
+
+加速 3.37 倍. 缓存实现与整段重算在相同前缀上的 logits 一致, 由
+`tests/test_cache.py` 的 6 项测试保证. 归档:
+[kv-bench-2026-11-27.json](../experiments/logs/kv-bench-2026-11-27.json).
+
+## 10. 偏差与限制
 
 1. THUCNews 的分片下载两次受阻, 首次尝试时先用 ChnSentiCorp 跑通流程, 之后
    用并行 + 断点续传补齐主任务; 经过记录在
@@ -181,7 +194,7 @@ RMSNorm 0.17 ms、嵌入 0.03 ms. 归档:
 4. 编译改变内核数值, 与 eager 的轨迹存在 0.1% 的最终差异.
 5. 微批 12/8 在预训练时因输出层 fp32 logits 触发 OOM, 最终取 6×16.
 
-## 10. 归档索引
+## 11. 归档索引
 
 | 文件 | 内容 |
 | --- | --- |
@@ -194,5 +207,6 @@ RMSNorm 0.17 ms、嵌入 0.03 ms. 归档:
 | [m5-2026-11-22.json](../experiments/logs/m5-2026-11-22.json) | 编译对照与逐组件计时 |
 | [m6-thucnews-2026-11-22.json](../experiments/logs/m6-thucnews-2026-11-22.json) | THUCNews 结果 |
 | [m6-2026-11-22.json](../experiments/logs/m6-2026-11-22.json) | 情感任务结果 |
+| [kv-bench-2026-11-27.json](../experiments/logs/kv-bench-2026-11-27.json) | 推理缓存基准 |
 | [nightly.md](../experiments/logs/nightly.md) | 每夜训练记录 |
 | [decisions.md](../experiments/logs/decisions.md) | 全部偏离与决策 |

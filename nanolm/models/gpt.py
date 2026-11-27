@@ -136,6 +136,44 @@ class GPT(nn.Module):
             x = block(x)
         return self.final_norm(x)
 
+    def forward_cached(
+        self,
+        input_ids: torch.Tensor,
+        past: list[tuple[torch.Tensor, torch.Tensor]] | None = None,
+    ) -> tuple[torch.Tensor, list[tuple[torch.Tensor, torch.Tensor]]]:
+        """带 KV cache 的增量前向.
+
+        参数:
+            input_ids: (B, T). 首次调用为新 prompt, 之后每次只传新 token(T=1).
+            past: 每层一份 (k, v) 缓存; 首次调用为 None.
+
+        返回:
+            logits: (B, T, vocab_size)
+            新的缓存列表, 长度等于层数.
+
+        缓存只保存注意力中的 K/V, 不保存隐藏状态; 位置偏移由 RoPE 的
+        offset 参数给出, 因此新 token 的旋转位置等于已缓存长度.
+        """
+        batch, seq_len = input_ids.shape
+        if seq_len > self.config.context_length:
+            raise ValueError(f"序列长度 {seq_len} 超过 context_length={self.config.context_length}")
+
+        caches = past if past is not None else [None] * len(self.blocks)
+        if len(caches) != len(self.blocks):
+            raise ValueError(f"缓存层数 {len(caches)} 与模型层数 {len(self.blocks)} 不一致")
+
+        cached_len = 0 if caches[0] is None else caches[0][0].size(-2)
+        if cached_len + seq_len > self.config.context_length:
+            raise ValueError("缓存长度加新 token 超过 context_length")
+
+        x = self.token_embedding(input_ids)
+        presents: list[tuple[torch.Tensor, torch.Tensor]] = []
+        for block, cache in zip(self.blocks, caches, strict=True):
+            x, present = block(x, past=cache, use_cache=True)
+            presents.append(present)
+        x = self.final_norm(x)
+        return self.lm_head(x), presents
+
     def forward(
         self,
         input_ids: torch.Tensor,

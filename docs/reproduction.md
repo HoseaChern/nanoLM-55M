@@ -183,6 +183,11 @@ uv run python -m scripts.evaluate \
 uv run python -m scripts.sample \
     --ckpt latest --out experiments/run/samples-$(date +%Y-%m-%d).md
 
+# 采样默认使用 KV cache; --no-cache 用于对照
+uv run python -m scripts.benchmark_generate \
+    --prompt "这是一段用于测试长上下文推理速度的中文文本, 内容本身不重要。" \
+    --prompt-repeats 30 --max-new-tokens 32 --out experiments/run/kv_bench.json
+
 uv run python -m tools.nightly_report \
     --log out/log.jsonl --from-step 12001 --to-step 15274 --append
 ```

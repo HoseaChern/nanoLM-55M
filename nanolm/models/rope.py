@@ -86,13 +86,18 @@ class RoPE(nn.Module):
         self.head_dim = head_dim
         self.max_seq_len = max_seq_len
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """输入 (B, H, T, head_dim), 位置取 0..T-1, 输出同形状."""
+    def forward(self, x: torch.Tensor, offset: int = 0) -> torch.Tensor:
+        """输入 (B, H, T, head_dim), 位置取 offset..offset+T-1, 输出同形状.
+
+        offset 用于增量解码: 缓存中已有 offset 个 token 时, 新 token 的位置
+        从 offset 开始, 而不是重新从 0 开始.
+        """
         seq_len = x.size(-2)
-        if seq_len > self.max_seq_len:
-            raise ValueError(f"序列长度 {seq_len} 超过表的长度 {self.max_seq_len}")
+        end = offset + seq_len
+        if end > self.max_seq_len:
+            raise ValueError(f"位置 {end} 超过表的长度 {self.max_seq_len}")
 
         # 旋转在 fp32 下进行, 表也已是 fp32; 计算完再降回输入 dtype.
-        cos = self.cos[:seq_len].to(x.device)
-        sin = self.sin[:seq_len].to(x.device)
+        cos = self.cos[offset:end].to(x.device)
+        sin = self.sin[offset:end].to(x.device)
         return rotate(x.float(), cos, sin).to(x.dtype)
