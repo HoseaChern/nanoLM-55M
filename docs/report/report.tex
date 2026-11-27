@@ -18,7 +18,7 @@
 \setlist{nosep,leftmargin=2em}
 
 \title{\textbf{在 8\,GB 显卡上从零训练 55\,M 参数中文 GPT：\\架构、预训练、微调与推理}}
-\author{HoseaChern\\[2pt]\small 学号：\underline{\hspace{3.5cm}}}
+\author{Anonymous}
 \date{2026 年 11 月}
 
 \begin{document}
@@ -43,6 +43,17 @@ WSD 学习率调度训练 15{,}274 步。验证损失为 2.9349\,nats/token
 
 \noindent\textbf{关键词：} 小语言模型；从零训练；Pre-LN；RoPE；SwiGLU；
 KV cache；LoRA；中文文本分类
+
+\vspace{1.2em}
+\begin{center}
+\fbox{\parbox{0.92\textwidth}{
+\textbf{代码与模型.} 实现与实验记录见文献~\cite{nanolmrepo}：
+\url{https://github.com/HoseaChern/nanoLM-55M}；\
+最终权重见文献~\cite{nanolmmodel}：
+\url{https://huggingface.co/HoseaChern/nanoLM-55M}。\\
+两者均以 Apache-2.0 许可发布，访问日期 2026-11-27。
+}}
+\end{center}
 
 \tableofcontents
 \newpage
@@ -84,7 +95,8 @@ Chinchilla 计算最优区间附近\cite{hoffmann2022chinchilla}，避免训练�
         等价性测试与 128--960 token 的吞吐扫描。
   \item \textbf{可核对的证据链。}75 项单元测试、持续集成 lint、按里程碑归档
         的原始日志，以及由检查点直接生成的注意力、RoPE、损失、混淆矩阵、
-        逐类 F1、吞吐与消融图。
+        逐类 F1、吞吐与消融图。代码与权重分别公开于文献~\cite{nanolmrepo}
+        与~\cite{nanolmmodel}。
 \end{enumerate}
 
 \subsection{报告结构}
@@ -659,6 +671,15 @@ SwiGLU 与绑定嵌入实现，参数量由闭式公式与代码双路核对；�
 
 %=====================================================================
 \begin{thebibliography}{99}
+
+\bibitem{nanolmrepo}
+HoseaChern. nanoLM-55M: A 55M-Parameter Chinese GPT Trained from Scratch on a
+Single 8\,GB GPU. GitHub repository, 2026.
+\url{https://github.com/HoseaChern/nanoLM-55M}. Accessed 2026-11-27.
+
+\bibitem{nanolmmodel}
+HoseaChern. nanoLM-55M. Hugging Face model repository, 2026.
+\url{https://huggingface.co/HoseaChern/nanoLM-55M}. Accessed 2026-11-27.
 
 \bibitem{radford2019gpt2}
 Radford A, Wu J, Child R, et al. Language Models are Unsupervised Multitask

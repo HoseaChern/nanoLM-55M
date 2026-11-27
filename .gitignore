@@ -6,3 +6,5 @@
 *.npy
 __pycache__/
 .ruff_cache/
+/dist/
+/docs/report/report-secrets.*
