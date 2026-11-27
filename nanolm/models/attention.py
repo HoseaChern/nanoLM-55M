@@ -35,8 +35,8 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from src.models.norm import RMSNorm
-from src.models.rope import RoPE
+from nanolm.models.norm import RMSNorm
+from nanolm.models.rope import RoPE
 
 
 def reference_attention(

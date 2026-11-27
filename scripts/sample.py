@@ -14,9 +14,9 @@ from pathlib import Path
 import torch
 from tokenizers import Tokenizer
 
-from src.eval.loader import load_model, resolve_checkpoint
-from src.eval.sample import decode, encode, generate
-from src.models.gpt import ModelConfig
+from nanolm.eval.loader import load_model, resolve_checkpoint
+from nanolm.eval.sample import decode, encode, generate
+from nanolm.models.gpt import ModelConfig
 
 DEFAULT_PROMPTS = [
     "中国的首都是",

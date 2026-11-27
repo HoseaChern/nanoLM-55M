@@ -11,7 +11,7 @@ import pytest
 import torch
 import torch.nn.functional as F
 
-from src.models.attention import CausalSelfAttention, reference_attention
+from nanolm.models.attention import CausalSelfAttention, reference_attention
 
 
 def test_reference_matches_sdpa() -> None:

@@ -33,8 +33,8 @@ import torch.nn.functional as F
 from torch import nn
 from torch.optim import Optimizer
 
-from src.data.blocks import TokenBlocks
-from src.train.config import TrainConfig
+from nanolm.data.blocks import TokenBlocks
+from nanolm.train.config import TrainConfig
 
 # 显存单位换算: 报告中用十进制 GB
 BYTES_PER_GB = 1e9

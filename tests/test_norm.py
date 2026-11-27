@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import torch
 
-from src.models.norm import RMSNorm
+from nanolm.models.norm import RMSNorm
 
 
 def test_shape_preserved_and_formula() -> None:

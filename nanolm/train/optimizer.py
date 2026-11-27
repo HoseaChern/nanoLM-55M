@@ -19,7 +19,7 @@ import torch
 from torch import nn
 from torch.optim import AdamW
 
-from src.train.config import TrainConfig
+from nanolm.train.config import TrainConfig
 
 # AdamW 的分母保护项; 与 PyTorch 默认值一致, 不参与调参.
 ADAM_EPS = 1e-8

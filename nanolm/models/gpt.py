@@ -9,7 +9,7 @@
     N = 16,777,216 + 38,548,992 + 512 = 55,326,720.
 
 布局说明:
-    src/models/ 下的文件按依赖方向自底向上: norm -> rope -> attention -> ffn
+    nanolm/models/ 下的文件按依赖方向自底向上: norm -> rope -> attention -> ffn
     -> block -> gpt. 本文件只负责把块堆叠起来, 不包含任何子层公式, 因此
     "改一个公式只需改一个文件" 成立.
 """
@@ -25,8 +25,8 @@ import torch.nn.functional as F
 import yaml
 from torch import nn
 
-from src.models.block import DecoderBlock
-from src.models.norm import RMSNorm
+from nanolm.models.block import DecoderBlock
+from nanolm.models.norm import RMSNorm
 
 # 初始化尺度, 与公开基线 [1] 的 initializer_range 一致 (设计说明 3.8 节)
 INIT_STD = 0.02

@@ -23,8 +23,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from src.models.gpt import ModelConfig
-from src.train.config import TrainConfig
+from nanolm.models.gpt import ModelConfig
+from nanolm.train.config import TrainConfig
 
 # 每参数的状态字节: bf16 权重 2 + bf16 梯度 2 + fp32 主权重 4 + Adam 一阶/二阶 8
 STATE_BYTES_PER_PARAM = 16

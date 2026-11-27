@@ -36,13 +36,13 @@ from pathlib import Path
 
 import torch
 
-from src.data.blocks import TokenBlocks
-from src.models.gpt import GPT, ModelConfig
-from src.train.checkpoint import configure_determinism
-from src.train.config import TrainConfig
-from src.train.loop import Trainer
-from src.train.optimizer import build_optimizer
-from src.train.scheduler import build_warmup_constant
+from nanolm.data.blocks import TokenBlocks
+from nanolm.models.gpt import GPT, ModelConfig
+from nanolm.train.checkpoint import configure_determinism
+from nanolm.train.config import TrainConfig
+from nanolm.train.loop import Trainer
+from nanolm.train.optimizer import build_optimizer
+from nanolm.train.scheduler import build_warmup_constant
 
 # 判据: 取最后 TAIL_WINDOW 步的平均损失; 损失超过 DIVERGENCE_LOSS 视为发散.
 TAIL_WINDOW = 50

@@ -8,11 +8,11 @@ import numpy as np
 import pytest
 import torch
 
-from src.data.cls import reservoir_by_class, split_by_class, tokenize_split
-from src.eval.metrics import classification_metrics
-from src.models.classifier import ClassifierModel
-from src.models.gpt import GPT, ModelConfig
-from src.models.lora import LoRALinear, apply_lora
+from nanolm.data.cls import reservoir_by_class, split_by_class, tokenize_split
+from nanolm.eval.metrics import classification_metrics
+from nanolm.models.classifier import ClassifierModel
+from nanolm.models.gpt import GPT, ModelConfig
+from nanolm.models.lora import LoRALinear, apply_lora
 
 
 def tiny_config(**overrides: object) -> ModelConfig:

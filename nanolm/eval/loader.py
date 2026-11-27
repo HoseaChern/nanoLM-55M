@@ -1,6 +1,6 @@
 """从检查点加载模型.
 
-检查点由 `src/train/checkpoint.py` 写出, meta 中含模型配置与训练配置.
+检查点由 `nanolm/train/checkpoint.py` 写出, meta 中含模型配置与训练配置.
 加载时核对模型配置, 避免用不同结构解释同一份权重.
 """
 
@@ -12,8 +12,8 @@ from typing import Any
 
 import torch
 
-from src.models.gpt import GPT, ModelConfig
-from src.train.checkpoint import CHECKPOINT_GLOB
+from nanolm.models.gpt import GPT, ModelConfig
+from nanolm.train.checkpoint import CHECKPOINT_GLOB
 
 
 def resolve_checkpoint(value: str, out_dir: Path) -> Path:

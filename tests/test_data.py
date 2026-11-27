@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from src.data.prepare import (
+from nanolm.data.prepare import (
     check_identities,
     chunk_stream,
     make_permutation,

@@ -25,9 +25,9 @@ from pathlib import Path
 
 import torch
 
-from src.data.blocks import TokenBlocks
-from src.models.gpt import GPT, ModelConfig
-from src.train.checkpoint import (
+from nanolm.data.blocks import TokenBlocks
+from nanolm.models.gpt import GPT, ModelConfig
+from nanolm.train.checkpoint import (
     CHECKPOINT_GLOB,
     KEEP_LAST_CHECKPOINTS,
     checkpoint_path,
@@ -36,10 +36,10 @@ from src.train.checkpoint import (
     load_checkpoint,
     save_checkpoint,
 )
-from src.train.config import TrainConfig
-from src.train.loop import Trainer, TrainState
-from src.train.optimizer import build_optimizer
-from src.train.scheduler import build_scheduler
+from nanolm.train.config import TrainConfig
+from nanolm.train.loop import Trainer, TrainState
+from nanolm.train.optimizer import build_optimizer
+from nanolm.train.scheduler import build_scheduler
 from tools.nightly_report import main as nightly_report_main
 from tools.summarize_run import main as summarize_run_main
 

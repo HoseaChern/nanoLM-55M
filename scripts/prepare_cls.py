@@ -1,7 +1,7 @@
 """命令行入口: 构建 THUCNews 分类数据集.
 
 输入为 Hugging Face 上的 parquet 分片 (title / text / label_id / label),
-输出为 `data/cls/cls.npz` 与 `meta.json`. 流程见 `src/data/cls.py`.
+输出为 `data/cls/cls.npz` 与 `meta.json`. 流程见 `nanolm/data/cls.py`.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from pathlib import Path
 import pyarrow.parquet as pq
 from tokenizers import Tokenizer
 
-from src.data.cls import (
+from nanolm.data.cls import (
     PAD_ID,
     SPLIT_SIZES,
     iter_rows,

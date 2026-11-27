@@ -11,7 +11,7 @@ from itertools import pairwise
 import pytest
 import torch
 
-from src.train.scheduler import build_scheduler, wsd_factor
+from nanolm.train.scheduler import build_scheduler, wsd_factor
 
 
 def test_boundaries_match_formula() -> None:

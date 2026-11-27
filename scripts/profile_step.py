@@ -27,7 +27,7 @@ from pathlib import Path
 
 import torch
 
-from src.models.gpt import GPT, ModelConfig
+from nanolm.models.gpt import GPT, ModelConfig
 
 
 def timed(function: Callable[[], object], reps: int, warmup: int) -> float:

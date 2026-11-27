@@ -15,8 +15,8 @@ from __future__ import annotations
 import torch
 from torch import nn
 
-from src.models.gpt import GPT
-from src.models.norm import RMSNorm
+from nanolm.models.gpt import GPT
+from nanolm.models.norm import RMSNorm
 
 
 class ClassifierHead(nn.Module):

@@ -25,9 +25,9 @@ from __future__ import annotations
 import torch
 from torch import nn
 
-from src.models.attention import CausalSelfAttention
-from src.models.ffn import SwiGLU
-from src.models.norm import RMSNorm
+from nanolm.models.attention import CausalSelfAttention
+from nanolm.models.ffn import SwiGLU
+from nanolm.models.norm import RMSNorm
 
 
 class DecoderBlock(nn.Module):

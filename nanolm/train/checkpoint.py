@@ -36,8 +36,8 @@ from torch import nn
 from torch.optim import Optimizer
 from torch.optim.lr_scheduler import LambdaLR
 
-from src.models.gpt import ModelConfig
-from src.train.config import TrainConfig
+from nanolm.models.gpt import ModelConfig
+from nanolm.train.config import TrainConfig
 
 # 检查点的命名与轮转策略 (设计说明 7 节). 步数补零到固定宽度, 使文件名的
 # 字典序与步数顺序一致; 轮转份数决定可回退的深度.

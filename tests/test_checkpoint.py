@@ -13,18 +13,18 @@ import numpy as np
 import pytest
 import torch
 
-from src.data.blocks import TokenBlocks
-from src.models.gpt import GPT, ModelConfig
-from src.train.checkpoint import (
+from nanolm.data.blocks import TokenBlocks
+from nanolm.models.gpt import GPT, ModelConfig
+from nanolm.train.checkpoint import (
     configure_determinism,
     data_manifest,
     load_checkpoint,
     save_checkpoint,
 )
-from src.train.config import TrainConfig
-from src.train.loop import Trainer
-from src.train.optimizer import build_optimizer
-from src.train.scheduler import build_scheduler
+from nanolm.train.config import TrainConfig
+from nanolm.train.loop import Trainer
+from nanolm.train.optimizer import build_optimizer
+from nanolm.train.scheduler import build_scheduler
 
 BLOCK_SIZE = 8
 TRAIN_BLOCKS = 32

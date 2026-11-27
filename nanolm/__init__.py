@@ -1,4 +1,4 @@
-"""Transformer 项目源码包.
+"""nanoLM-55M 源码包.
 
 子包划分与README 的仓库结构一致:
     data    数据管线

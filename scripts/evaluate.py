@@ -12,11 +12,11 @@ from pathlib import Path
 
 import torch
 
-from src.data.blocks import TokenBlocks
-from src.eval.evaluate import evaluate_lm_loss
-from src.eval.loader import load_model, resolve_checkpoint
-from src.models.gpt import ModelConfig
-from src.train.config import TrainConfig
+from nanolm.data.blocks import TokenBlocks
+from nanolm.eval.evaluate import evaluate_lm_loss
+from nanolm.eval.loader import load_model, resolve_checkpoint
+from nanolm.models.gpt import ModelConfig
+from nanolm.train.config import TrainConfig
 
 
 def main(argv: list[str] | None = None) -> int:

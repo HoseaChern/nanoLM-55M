@@ -20,7 +20,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from src.data.blocks import TokenBlocks
+from nanolm.data.blocks import TokenBlocks
 
 
 @torch.no_grad()

@@ -6,7 +6,7 @@
 
 import sys
 
-from src.data.prepare import main
+from nanolm.data.prepare import main
 
 if __name__ == "__main__":
     sys.exit(main())

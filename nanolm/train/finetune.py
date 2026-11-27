@@ -25,7 +25,7 @@ from torch.optim import AdamW
 from torch.optim.lr_scheduler import LambdaLR
 from torch.utils.data import DataLoader, TensorDataset
 
-from src.eval.metrics import classification_metrics
+from nanolm.eval.metrics import classification_metrics
 
 
 @dataclass(frozen=True)

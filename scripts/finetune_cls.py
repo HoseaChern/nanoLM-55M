@@ -26,11 +26,11 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from src.data.cls import load_split
-from src.eval.loader import resolve_checkpoint
-from src.models.classifier import ClassifierModel
-from src.models.gpt import GPT, ModelConfig
-from src.train.finetune import FinetuneConfig, build_loader, train_classifier
+from nanolm.data.cls import load_split
+from nanolm.eval.loader import resolve_checkpoint
+from nanolm.models.classifier import ClassifierModel
+from nanolm.models.gpt import GPT, ModelConfig
+from nanolm.train.finetune import FinetuneConfig, build_loader, train_classifier
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:

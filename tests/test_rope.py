@@ -13,7 +13,7 @@ import math
 import pytest
 import torch
 
-from src.models.rope import RoPE, build_tables, rotate
+from nanolm.models.rope import RoPE, build_tables, rotate
 
 
 def test_tables_shape_and_range() -> None:

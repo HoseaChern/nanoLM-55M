@@ -15,7 +15,7 @@ import pytest
 import torch
 import torch.nn.functional as F
 
-from src.models.gpt import GPT, ModelConfig
+from nanolm.models.gpt import GPT, ModelConfig
 
 CONFIG_PATH = Path("configs/model_55m.yaml")
 EXPECTED_PARAMS = 55_326_720

@@ -5,8 +5,8 @@ from __future__ import annotations
 import torch
 import torch.nn.functional as F
 
-from src.models.block import DecoderBlock
-from src.models.ffn import SwiGLU
+from nanolm.models.block import DecoderBlock
+from nanolm.models.ffn import SwiGLU
 
 
 def test_block_shape_preserved() -> None:
