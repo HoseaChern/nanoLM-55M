@@ -277,7 +277,19 @@ uv run python -m scripts.prepare_cls --source chnsenticorp \
 验收: 全参微调的 macro-F1 高于随机初始化基线, 且差距大于两者标准差的较大者;
 测试集只评估一次.
 
-## 8. 交付前检查
+## 8. 可视化
+
+生成报告用图: 注意力热图、RoPE 相对位置、预训练损失、分类混淆矩阵. 输入
+只读, 输出写入 `docs/figures/`:
+
+```bash
+uv run python -m scripts.visualize --out-dir docs/figures
+```
+
+可用 `--figures attention rope loss confusion` 选择子集; `--prompt` 与
+`--max-seq-len` 控制注意力图的输入; `--layer` 选择层号(默认最后一层).
+
+## 9. 交付前检查
 
 ```bash
 uv run ruff format --check .
