@@ -1,0 +1,21 @@
+name: lint
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Ruff format
+        run: uvx ruff@0.17.6 format --check .
+      - name: Ruff check
+        run: uvx ruff@0.17.6 check .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Markdown
+        run: npx --yes markdownlint-cli2@0.24.2 "README.md" "README_EN.md" "docs/*.md"
