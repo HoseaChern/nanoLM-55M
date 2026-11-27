@@ -1,0 +1,50 @@
+[project]
+name = "nanolm-55m"
+version = "0.1.0"
+description = "A 55 M parameter decoder-only language model trained from scratch on a single 8 GB GPU"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "numpy",
+    "pyarrow",
+    "scikit-learn",
+    "tokenizers",
+    "torch",
+    "tqdm",
+    "pyyaml",
+]
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[[tool.uv.index]]
+name = "tuna"
+url = "https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple"
+default = true
+
+[[tool.uv.index]]
+name = "ustc"
+url = "https://mirrors.ustc.edu.cn/pypi/web/simple"
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu128" }]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP", "B", "C4", "SIM"]
+ignore = ["E501", "N812"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["nanolm", "scripts", "tools"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

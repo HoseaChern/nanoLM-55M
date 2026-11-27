@@ -1,6 +1,7 @@
 /data/
 /out/
 /experiments/run/
+/.venv/
 *.bin
 *.npy
 __pycache__/
