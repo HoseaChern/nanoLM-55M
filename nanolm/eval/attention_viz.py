@@ -174,3 +174,130 @@ def plot_confusion(matrix: np.ndarray, labels: list[str], path: Path) -> None:
     figure.tight_layout()
     figure.savefig(path, dpi=150)
     plt.close(figure)
+
+
+def plot_attention_layers(per_layer: list[np.ndarray], path: Path, title: str) -> None:
+    """按层绘制头平均注意力, 用于观察浅层与深层的模式差异."""
+    count = len(per_layer)
+    columns = 4 if count >= 4 else count
+    rows = (count + columns - 1) // columns
+    figure, axes = plt.subplots(rows, columns, figsize=(3.1 * columns, 2.9 * rows), squeeze=False)
+
+    for index, (axis, weights) in enumerate(zip(axes.flat, per_layer, strict=False)):
+        image = axis.imshow(weights.mean(axis=0), cmap="viridis", aspect="auto")
+        axis.set_title(f"layer {index}", fontsize=9)
+        axis.set_xticks([])
+        axis.set_yticks([])
+        figure.colorbar(image, ax=axis, fraction=0.046, pad=0.04)
+    for axis in list(axes.flat)[count:]:
+        axis.axis("off")
+
+    figure.suptitle(title)
+    figure.tight_layout()
+    figure.savefig(path, dpi=150)
+    plt.close(figure)
+
+
+def plot_throughput(payload: dict, path: Path) -> None:
+    """横轴为 prompt token 数, 左轴为吞吐, 右轴为加速比."""
+    points = payload["points"]
+    tokens = [point["prompt_tokens"] for point in points]
+    cache = [point["cache"]["tokens_per_s"] for point in points]
+    recompute = [point["recompute"]["tokens_per_s"] for point in points]
+    speedup = [point["speedup"] for point in points]
+
+    figure, axis = plt.subplots(figsize=(7.2, 4.4))
+    axis.plot(tokens, cache, marker="o", label="KV cache")
+    axis.plot(tokens, recompute, marker="s", label="recompute")
+    axis.set_xlabel("prompt tokens")
+    axis.set_ylabel("tokens per second")
+    axis.grid(alpha=0.3)
+    axis.legend(loc="upper right")
+
+    right = axis.twinx()
+    right.plot(tokens, speedup, color="tab:green", linestyle="--", marker="^", label="speedup")
+    right.set_ylabel("speedup (x)")
+    right.legend(loc="center right")
+
+    axis.set_title("decoding throughput vs. context length")
+    figure.tight_layout()
+    figure.savefig(path, dpi=150)
+    plt.close(figure)
+
+
+def plot_ablation(results: list[dict], baseline: float, path: Path, seed2: dict | None = None) -> None:
+    """横向条形图显示各变体相对基线的验证损失差; 第二种子以点标出."""
+    deltas = [result["val_loss"] - baseline for result in results]
+    order = np.argsort(deltas)
+    names = [results[index]["variant"] for index in order]
+    values = [deltas[index] for index in order]
+    colors = ["tab:red" if value > 0 else "tab:blue" for value in values]
+
+    figure, axis = plt.subplots(figsize=(7.0, 4.2))
+    axis.barh(names, values, color=colors, alpha=0.8)
+    axis.axvline(0.0, color="black", linewidth=0.8)
+
+    if seed2 is not None:
+        seed2_baseline = seed2.get("baseline", baseline)
+        labeled = False
+        for position, name in enumerate(names):
+            if name in seed2:
+                delta = seed2[name] - seed2_baseline
+                axis.scatter(
+                    delta,
+                    position,
+                    color="black",
+                    zorder=3,
+                    s=18,
+                    label="seed 2" if not labeled else None,
+                )
+                labeled = True
+        axis.legend(loc="lower right")
+
+    for index, value in enumerate(values):
+        # 负值标签放在零线右侧, 避免与左侧刻度文字重叠.
+        position = value + 0.02 if value >= 0 else 0.02
+        axis.text(position, index, f"{value:+.3f}", va="center", ha="left", fontsize=8)
+
+    axis.set_xlabel("validation loss difference vs. baseline (nats)")
+    axis.set_title("architecture ablation, 120 steps")
+    axis.grid(axis="x", alpha=0.3)
+    figure.tight_layout()
+    figure.savefig(path, dpi=150)
+    plt.close(figure)
+
+
+def per_class_f1(confusion: np.ndarray) -> np.ndarray:
+    """由混淆矩阵计算每类 F1: $F_1 = 2 TP / (2 TP + FP + FN)$."""
+    matrix = np.asarray(confusion, dtype=float)
+    true_positive = np.diag(matrix)
+    predicted = matrix.sum(axis=0)
+    actual = matrix.sum(axis=1)
+    return 2 * true_positive / np.maximum(predicted + actual, 1e-12)
+
+
+def plot_class_f1(per_variant: dict[str, np.ndarray], labels: list[str], path: Path) -> None:
+    """分组柱状图比较各变体的逐类 F1, 每类一组."""
+    variants = list(per_variant)
+    index = np.arange(len(labels))
+    width = 0.8 / len(variants)
+
+    figure, axis = plt.subplots(figsize=(11.0, 4.6))
+    for offset, variant in enumerate(variants):
+        axis.bar(
+            index + (offset - (len(variants) - 1) / 2) * width,
+            per_variant[variant],
+            width,
+            label=variant,
+        )
+
+    axis.set_xticks(index)
+    axis.set_xticklabels(labels, rotation=45, ha="right")
+    axis.set_ylabel("F1")
+    axis.set_ylim(0.0, 1.0)
+    axis.set_title("THUCNews per-class F1, mean over 3 seeds")
+    axis.legend(ncol=len(variants))
+    axis.grid(axis="y", alpha=0.3)
+    figure.tight_layout()
+    figure.savefig(path, dpi=150)
+    plt.close(figure)

@@ -13,10 +13,15 @@ import torch
 
 from nanolm.eval.attention_viz import (
     capture_attention,
+    per_class_f1,
+    plot_ablation,
     plot_attention,
+    plot_attention_layers,
+    plot_class_f1,
     plot_confusion,
     plot_loss,
     plot_rope,
+    plot_throughput,
     rope_similarity_matrix,
 )
 from nanolm.models.gpt import GPT, ModelConfig
@@ -54,10 +59,20 @@ def test_rope_matrix_is_toeplitz() -> None:
     assert np.allclose(matrix[1:, 1:], matrix[:-1, :-1], atol=1e-5)
 
 
+def test_per_class_f1_on_identity_and_errors() -> None:
+    identity = np.eye(3) * 10
+    assert np.allclose(per_class_f1(identity), 1.0)
+
+    confusion = np.array([[8, 2], [3, 7]], dtype=float)
+    # 类 0: TP=8, FP=3, FN=2 -> 16 / 21; 类 1: TP=7, FP=2, FN=3 -> 14 / 19
+    assert np.allclose(per_class_f1(confusion), [16 / 21, 14 / 19])
+
+
 def test_plots_write_files(tmp_path: Path) -> None:
     attention = np.random.default_rng(0).random((2, 6, 6))
     attention /= attention.sum(axis=-1, keepdims=True)
     plot_attention(attention, list("abcdef"), tmp_path / "attention.png", "test")
+    plot_attention_layers([attention, attention], tmp_path / "layers.png", "test")
 
     plot_rope(rope_similarity_matrix(8, 12), tmp_path / "rope.png")
 
@@ -69,7 +84,45 @@ def test_plots_write_files(tmp_path: Path) -> None:
     plot_loss(log, tmp_path / "loss.png")
 
     plot_confusion(np.array([[3, 1], [2, 4]]), ["a", "b"], tmp_path / "confusion.png")
+    plot_class_f1(
+        {"full": np.array([0.9, 0.8]), "random": np.array([0.7, 0.6])},
+        ["a", "b"],
+        tmp_path / "f1.png",
+    )
 
-    for name in ("attention.png", "rope.png", "loss.png", "confusion.png"):
+    payload = {
+        "points": [
+            {
+                "prompt_tokens": 128,
+                "cache": {"tokens_per_s": 200.0},
+                "recompute": {"tokens_per_s": 150.0},
+                "speedup": 1.3,
+            },
+            {
+                "prompt_tokens": 512,
+                "cache": {"tokens_per_s": 190.0},
+                "recompute": {"tokens_per_s": 70.0},
+                "speedup": 2.7,
+            },
+        ]
+    }
+    plot_throughput(payload, tmp_path / "throughput.png")
+
+    results = [
+        {"variant": "baseline", "val_loss": 6.0},
+        {"variant": "other", "val_loss": 6.2},
+    ]
+    plot_ablation(results, 6.0, tmp_path / "ablation.png", seed2={"baseline": 6.0, "other": 6.1})
+
+    for name in (
+        "attention.png",
+        "layers.png",
+        "rope.png",
+        "loss.png",
+        "confusion.png",
+        "f1.png",
+        "throughput.png",
+        "ablation.png",
+    ):
         path = tmp_path / name
         assert path.exists() and path.stat().st_size > 0
