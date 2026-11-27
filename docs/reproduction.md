@@ -289,7 +289,19 @@ uv run python -m scripts.visualize --out-dir docs/figures
 可用 `--figures attention rope loss confusion` 选择子集; `--prompt` 与
 `--max-seq-len` 控制注意力图的输入; `--layer` 选择层号(默认最后一层).
 
-## 9. 交付前检查
+## 9. 架构消融
+
+五个到七个变体在相同 token 预算、数据顺序与学习率下各跑 120 步:
+
+```bash
+uv run python -m scripts.ablate --steps 120 --compile \
+    --out experiments/logs/ablation-$(date +%Y-%m-%d).json
+```
+
+`--variants` 可选 `baseline post_ln layernorm no_rope no_qk_norm gelu untied`.
+变体只用于对照, 不进入主实现.
+
+## 10. 交付前检查
 
 ```bash
 uv run ruff format --check .

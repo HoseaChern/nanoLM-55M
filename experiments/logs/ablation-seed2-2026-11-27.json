@@ -1,0 +1,29 @@
+{
+  "seed": 20261128,
+  "steps": 120,
+  "warmup": 50,
+  "effective_batch": 98208,
+  "compile": true,
+  "results": [
+    {
+      "variant": "baseline",
+      "params": 55326720,
+      "steps": 120,
+      "train_loss_last20": 6.660695934295655,
+      "val_loss": 6.563260344116569,
+      "val_bits_per_token": 9.468783150520165,
+      "elapsed_s": 249.7011052350008,
+      "tokens_per_s": 47196.266868377854
+    },
+    {
+      "variant": "gelu",
+      "params": 54540288,
+      "steps": 120,
+      "train_loss_last20": 6.52237560749054,
+      "val_loss": 6.405721496403043,
+      "val_bits_per_token": 9.2415026361765,
+      "elapsed_s": 256.23535087299933,
+      "tokens_per_s": 45992.717085477816
+    }
+  ]
+}

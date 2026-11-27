@@ -1,0 +1,79 @@
+{
+  "steps": 120,
+  "warmup": 50,
+  "effective_batch": 98208,
+  "seed": 20261119,
+  "compile": true,
+  "results": [
+    {
+      "variant": "baseline",
+      "params": 55326720,
+      "steps": 120,
+      "train_loss_last20": 6.638442707061768,
+      "val_loss": 6.5617823888456135,
+      "val_bits_per_token": 9.466650911780103,
+      "elapsed_s": 264.92374957599895,
+      "tokens_per_s": 44484.34698233514
+    },
+    {
+      "variant": "post_ln",
+      "params": 55326720,
+      "steps": 120,
+      "train_loss_last20": 8.224552583694457,
+      "val_loss": 8.221361760561766,
+      "val_bits_per_token": 11.860917841316619,
+      "elapsed_s": 266.43606935000025,
+      "tokens_per_s": 44231.84904637984
+    },
+    {
+      "variant": "layernorm",
+      "params": 55339008,
+      "steps": 120,
+      "train_loss_last20": 6.644539809226989,
+      "val_loss": 6.565628785014968,
+      "val_bits_per_token": 9.472200088458925,
+      "elapsed_s": 268.4120059910001,
+      "tokens_per_s": 43906.232720436325
+    },
+    {
+      "variant": "no_rope",
+      "params": 55326720,
+      "steps": 120,
+      "train_loss_last20": 6.7523578882217405,
+      "val_loss": 6.687488325161901,
+      "val_bits_per_token": 9.648006242713915,
+      "elapsed_s": 257.9543386160003,
+      "tokens_per_s": 45686.225179346555
+    },
+    {
+      "variant": "no_qk_norm",
+      "params": 55325184,
+      "steps": 120,
+      "train_loss_last20": 6.714641284942627,
+      "val_loss": 6.6091302722919725,
+      "val_bits_per_token": 9.534959468424754,
+      "elapsed_s": 381.17316773899984,
+      "tokens_per_s": 30917.601230707558
+    },
+    {
+      "variant": "gelu",
+      "params": 54540288,
+      "steps": 120,
+      "train_loss_last20": 6.478042149543763,
+      "val_loss": 6.369872607755987,
+      "val_bits_per_token": 9.189783622304011,
+      "elapsed_s": 412.43884064399936,
+      "tokens_per_s": 28573.836502882386
+    },
+    {
+      "variant": "untied",
+      "params": 72103936,
+      "steps": 120,
+      "train_loss_last20": 6.478106069564819,
+      "val_loss": 6.396639092856488,
+      "val_bits_per_token": 9.228399497620533,
+      "elapsed_s": 432.3019984879993,
+      "tokens_per_s": 27260.942677152925
+    }
+  ]
+}

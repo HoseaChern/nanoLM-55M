@@ -48,6 +48,7 @@
 | `scripts/finetune_cls.py` | 分类微调 | 用户直接(§7) |
 | `scripts/finetune_lora.py` | LoRA 微调 | 用户直接(§7) |
 | `scripts/visualize.py` | 生成报告用图 | 用户直接(§8) |
+| `scripts/ablate.py` | 架构消融(支持 `--seed` 噪声对照) | 用户直接(§9) |
 
 ### 工具
 
@@ -85,6 +86,7 @@
 | `nanolm/eval/sample.py` | 采样(含缓存路径) | `scripts/sample.py`、`benchmark_generate.py` |
 | `nanolm/eval/metrics.py` | 准确率、macro-F1、混淆矩阵 | 微调循环;`tools/aggregate_cls.py` |
 | `nanolm/eval/attention_viz.py` | 注意力、RoPE、损失与混淆矩阵绘图 | `scripts/visualize.py`;`tests/test_viz.py` |
+| `nanolm/models/ablation.py` | 消融变体构造 | `scripts/ablate.py`;`tests/test_ablation.py` |
 | `conftest.py` | pytest 导入根 | pytest 间接 |
 
 ### 工程配置
@@ -96,5 +98,5 @@
 | `.markdownlint.json` | Markdown 规则 |
 | `.github/workflows/lint.yml` | CI: ruff 与 markdownlint |
 | `configs/*.yaml` | 模型、预训练、微调配置 |
-| `tests/*.py` | 72 项单元测试(含缓存与绘图) |
+| `tests/*.py` | 74 项单元测试(含缓存、绘图与消融) |
 | `docs/figures/*.png` | 报告用图, 由 `scripts/visualize.py` 生成 |

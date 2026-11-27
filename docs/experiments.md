@@ -184,7 +184,40 @@ RMSNorm 0.17 ms、嵌入 0.03 ms. 归档:
 `tests/test_cache.py` 的 6 项测试保证. 归档:
 [kv-bench-2026-11-27.json](../experiments/logs/kv-bench-2026-11-27.json).
 
-## 10. 偏差与限制
+## 10. 架构消融
+
+每个变体训练 120 步 ($1.18 \times 10^7$ token), 数据顺序、批大小、学习率
+调度与验证子集固定, 只替换一个组件. baseline 与 gelu 各跑两个种子
+(20261119、20261128); 其余变体只跑第一个种子.
+
+| 变体 | 参数量 | seed 1 | seed 2 | 相对基线 |
+| --- | --- | --- | --- | --- |
+| baseline | 55,326,720 | 6.5618 | 6.5633 | 0 |
+| post_ln | 55,326,720 | 8.2214 | - | +1.6596 |
+| layernorm | 55,339,008 | 6.5656 | - | +0.0038 |
+| no_rope | 55,326,720 | 6.6875 | - | +0.1257 |
+| no_qk_norm | 55,325,184 | 6.6091 | - | +0.0473 |
+| gelu | 54,540,288 | 6.3699 | 6.4057 | -0.1919 |
+| untied | 72,103,936 | 6.3966 | - | -0.1652 |
+
+baseline 两个种子的差为 0.0015, 因此 0.05 以上的差异可读, 0.004 量级的
+`layernorm` 差异不构成结论. 判读:
+
+1. `post_ln` 劣化 1.66, 说明 Pre-LN 的残差直通在本配方下是必要的;
+2. `no_rope` 与 `no_qk_norm` 分别劣化 0.126 与 0.047, 与两者稳定注意力的
+   设计目的相符;
+3. `gelu` 在两个种子上都低于基线 0.16 至 0.19, 但它同时把参数量减少
+   0.79 M、把中间维从 1408 增到 2048; 该结果只说明此预算下 GELU 收敛更快,
+   不能推出 GELU 结构更优. 主模型仍保留 SwiGLU, 未做长程对照;
+4. `untied` 低 0.165, 但参数量多 16.8 M; 解绑带来的容量增量与结构效应
+   混在一起, 不作为选型依据.
+
+该实验回答"同预算下哪个组件更快降低损失", 不回答收敛后的最优结构; 主模型
+的结构未因本轮结果改动. 归档:
+[ablation-2026-11-27.json](../experiments/logs/ablation-2026-11-27.json)、
+[ablation-seed2-2026-11-27.json](../experiments/logs/ablation-seed2-2026-11-27.json).
+
+## 11. 偏差与限制
 
 1. THUCNews 的分片下载两次受阻, 首次尝试时先用 ChnSentiCorp 跑通流程, 之后
    用并行 + 断点续传补齐主任务; 经过记录在
@@ -193,8 +226,10 @@ RMSNorm 0.17 ms、嵌入 0.03 ms. 归档:
 3. 分类任务偏容易, 迁移结论的强度有限, 已在 8.3 节说明.
 4. 编译改变内核数值, 与 eager 的轨迹存在 0.1% 的最终差异.
 5. 微批 12/8 在预训练时因输出层 fp32 logits 触发 OOM, 最终取 6×16.
+6. 架构消融只训练 120 步, 结论限于同预算的早期行为; `gelu` 与 `untied`
+   同时改变参数量, 结构效应与容量效应不可分离.
 
-## 11. 归档索引
+## 12. 归档索引
 
 | 文件 | 内容 |
 | --- | --- |
@@ -208,5 +243,7 @@ RMSNorm 0.17 ms、嵌入 0.03 ms. 归档:
 | [m6-thucnews-2026-11-22.json](../experiments/logs/m6-thucnews-2026-11-22.json) | THUCNews 结果 |
 | [m6-2026-11-22.json](../experiments/logs/m6-2026-11-22.json) | 情感任务结果 |
 | [kv-bench-2026-11-27.json](../experiments/logs/kv-bench-2026-11-27.json) | 推理缓存基准 |
+| [ablation-2026-11-27.json](../experiments/logs/ablation-2026-11-27.json) | 架构消融(seed 20261119) |
+| [ablation-seed2-2026-11-27.json](../experiments/logs/ablation-seed2-2026-11-27.json) | 消融噪声对照(seed 20261128) |
 | [nightly.md](../experiments/logs/nightly.md) | 每夜训练记录 |
 | [decisions.md](../experiments/logs/decisions.md) | 全部偏离与决策 |
