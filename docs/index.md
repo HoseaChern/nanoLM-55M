@@ -24,3 +24,6 @@
    负责汇总并链接到对应文件.
 3. 机器相关参数集中在 `reproduction.md` 的环境一节, 换机时只改该处.
 4. 项目顶层说明见 `../README.md`, 英文版为 `../README_EN.md`.
+5. `../experiments/logs/decisions.md` 写于项目进行期间, 其中"计划书 X 节"指
+   拆分前的 `Plan.md`; 对应主题在 [design.md](design.md) 与
+   [reproduction.md](reproduction.md) 中查找.
