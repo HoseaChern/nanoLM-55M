@@ -1,0 +1,78 @@
+# A 55 M Parameter GPT: From Scratch, Pretraining, and Fine-Tuning
+
+A from-scratch PyTorch implementation of a 55,326,720-parameter decoder-only
+language model, trained on a single RTX 4060 Laptop GPU (8 GB). The project
+covers 1.50 B tokens of pretraining, generation samples, and fine-tuning on two
+Chinese classification tasks. Implementation and experiments were completed on
+2026-11-22; the code is frozen at tag `m6-complete`.
+
+## Key results
+
+| Item | Result |
+| --- | --- |
+| Parameters | 55,326,720 (d=512, 12 layers, 8 heads, context 1024, vocab 32768) |
+| Pretraining | 1.50 B tokens, 15,274 steps, 15.04 h, 27.7 K tok/s |
+| Validation loss | 2.9349 nats/token = 4.2342 bit/token (corpus $H_1$ = 11.8063) |
+| Compilation speedup | 1.82x throughput, peak memory 6.16 → 3.93 GB |
+| THUCNews (14 classes) | full fine-tuning macro-F1 0.9381 ± 0.0009 |
+| ChnSentiCorp (2 classes) | full fine-tuning macro-F1 0.9150 ± 0.0071 |
+
+## Five-minute check
+
+Run `uv sync` once at the workspace root, then from
+`DeepLearning/Transformer/`:
+
+```bash
+uv run --project ../.. python -m scripts.env_check
+uv run --project ../.. python -m tools.count_params --verify-vertex
+PYTHONPATH= uv run --project ../.. pytest tests -q
+```
+
+Expected: five environment checks pass; 55,326,720 parameters and the public
+baseline 33,924,224 both reproduce; 63 tests pass. The full pipeline is in
+`docs/reproduction.md` (Chinese).
+
+## Environment
+
+| Item | Value |
+| --- | --- |
+| GPU | NVIDIA GeForce RTX 4060 Laptop, 7.66 GiB visible |
+| Software | Python 3.12, torch 2.11.0+cu128, CUDA 12.8 |
+| Project | The workspace root is a uv project; this directory adds no environment |
+
+## Layout
+
+```plaintext
+Transformer/
+├── configs/        model, pretraining, and fine-tuning configs
+├── src/            data / models / train / eval
+├── scripts/        command-line entry points
+├── tools/          parameter count, benchmarks, summaries
+├── tests/          63 unit tests
+├── experiments/    run (mutable) / logs (read-only archive)
+├── data/           raw data and token blocks (not versioned)
+└── out/            checkpoints and logs (not versioned)
+```
+
+## Documentation
+
+| Document | Content |
+| --- | --- |
+| [docs/index.md](docs/index.md) | Reading guide and document dependencies |
+| [docs/design.md](docs/design.md) | Assumptions, formulas, architecture, training design |
+| [docs/reproduction.md](docs/reproduction.md) | Stage-by-stage commands and acceptance |
+| [docs/experiments.md](docs/experiments.md) | Measured M0–M6 records and criteria |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | Environment and runtime issues |
+| [docs/references.md](docs/references.md) | References |
+| [README.md](README.md) | Chinese version of this file |
+
+## Data and licenses
+
+| Data | Use | Source |
+| --- | --- | --- |
+| tinybrain dataset nano (0.99 B tokens) | pretraining | ModelScope `caiwangzsnm/tinybrain-dataset` |
+| THUCNews | 14-class news topic fine-tuning | Hugging Face `SirlyDreamer/THUCNews` |
+| ChnSentiCorp | binary sentiment fine-tuning | Hugging Face `lansinuote/ChnSentiCorp` |
+
+Data and checkpoints are not versioned. The final pretraining checkpoint is
+`out/ckpt_0015274.pt` (885 MB) and can be regenerated.
