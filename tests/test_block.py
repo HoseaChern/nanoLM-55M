@@ -1,4 +1,4 @@
-"""解码器块与 SwiGLU 的单元测试, 对应计划书 3.10 节表格第五、六行."""
+"""解码器块与 SwiGLU 的单元测试, 对应复现步骤 §3."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ def test_residual_path_has_no_normalization() -> None:
     """子层输出置零后, 块必须退化为恒等映射.
 
     若残差路径上存在归一化, 即使子层输出为 0, 输出也会是 norm(x) 而不是 x.
-    这一测试直接对应计划书 1.3 节的雅可比论证 $y = x + f(LN(x))$.
+    这一测试直接对应设计说明 3.2 节的雅可比论证 $y = x + f(LN(x))$.
     """
     torch.manual_seed(0)
     block = DecoderBlock(d_model=32, n_heads=4, ffn_hidden=64, context_length=8)

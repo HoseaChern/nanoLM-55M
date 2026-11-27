@@ -1,6 +1,6 @@
 """Transformer 项目源码包.
 
-子包划分与计划书第 10 章一致:
+子包划分与README 的仓库结构一致:
     data    数据管线
     models  模型模块
     train   训练循环

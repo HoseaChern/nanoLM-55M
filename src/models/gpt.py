@@ -1,6 +1,6 @@
 """完整 GPT 模型: 嵌入 -> N x DecoderBlock -> 末端 RMSNorm -> lm_head.
 
-参数量 (计划书 3.2 节):
+参数量 (设计说明 3.9 节):
 
     N = V d + L (2 d^2 + 2 d H_kv d_h + 3 d d_ff + 2d + 2 d_h) + d
 
@@ -28,7 +28,7 @@ from torch import nn
 from src.models.block import DecoderBlock
 from src.models.norm import RMSNorm
 
-# 初始化尺度, 与公开基线 [1] 的 initializer_range 一致 (计划书 3.9 节)
+# 初始化尺度, 与公开基线 [1] 的 initializer_range 一致 (设计说明 3.8 节)
 INIT_STD = 0.02
 
 
@@ -114,7 +114,7 @@ class GPT(nn.Module):
     def _scale_residual_projections(self) -> None:
         """把残差分支的输出投影乘 $1/\\sqrt{2L}$.
 
-        依据 (计划书 3.9 节): 残差流方差随层数线性增长, 每个分支都向同一
+        依据 (设计说明 3.8 节): 残差流方差随层数线性增长, 每个分支都向同一
         方向累加 $L$ 次; 乘 $1/\\sqrt{2L}$ 后, 每层主分支 (注意力与前馈) 的
         贡献方差大致相等, 初始激活的均方值不随深度单调增长.
 
@@ -154,6 +154,6 @@ class GPT(nn.Module):
 
         loss = None
         if targets is not None:
-            # 交叉熵在 (B*T, V) 上按 token 平均, 与计划书 4.5 节的验收一致
+            # 交叉熵在 (B*T, V) 上按 token 平均, 与设计说明 6 节的验收一致
             loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), targets.reshape(-1))
         return logits, loss

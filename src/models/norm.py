@@ -1,6 +1,6 @@
 """RMSNorm: 只做均方根归一化, 不减均值.
 
-公式 (计划书 3.3 节):
+公式 (设计说明 3.3 节):
 
     RMSNorm(x) = x / sqrt( (1/d) * sum_i x_i^2 + eps ) * gamma
 
@@ -15,7 +15,7 @@
 数值细节:
     平方和与开方在 fp32 下完成, 再把结果降回输入 dtype. bf16 的尾数只有
     8 位, 直接在 bf16 上求平方和会带来约 $2^{-8}$ 的相对误差; fp32 中间计算
-    是 Llama 系列实现的通行做法, 也是计划书 3.4 节对精度要求的同一理由.
+    是 Llama 系列实现的通行做法, 也是设计说明 3.4 节对精度要求的同一理由.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ class RMSNorm(nn.Module):
     参数:
         weight: 形状 (d_model,), 逐维缩放 gamma, 初始化为 1.
                gamma = 1 时, 输出的每个 token 满足 $\\|y\\|_2 = \\sqrt{d}$,
-               该性质是 QK-Norm 上界推导的基础 (计划书 3.5 节).
+               该性质是 QK-Norm 上界推导的基础 (设计说明 3.5 节).
     """
 
     def __init__(self, d_model: int, eps: float = 1e-6) -> None:

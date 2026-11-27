@@ -1,4 +1,4 @@
-"""RMSNorm 的单元测试, 对应计划书 3.10 节表格第一行."""
+"""RMSNorm 的单元测试, 对应复现步骤 §3."""
 
 from __future__ import annotations
 

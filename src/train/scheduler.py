@@ -1,6 +1,6 @@
 """WSD (Warmup-Stable-Decay) 学习率调度.
 
-公式 (计划书 4.3 节). 设总步数 $S$, warmup $W$, decay 比例 $\\rho$,
+公式 (设计说明 6 节). 设总步数 $S$, warmup $W$, decay 比例 $\\rho$,
 衰减步数 $D = \\lfloor \\rho S \\rfloor$, 峰值学习率 $\\eta$:
 
     lr(t) = eta * t / W                                    , t < W
@@ -9,7 +9,7 @@
 
 其中 $r$ = lr_final_ratio = 0.1, 即末段线性降到峰值的 10%.
 
-为什么用 WSD 而不是余弦 (计划书 4.3 节):
+为什么用 WSD 而不是余弦 (设计说明 6 节):
     stable 段的取值与总步数无关, 训练在 stable 中途被夜间截断时, 检查点仍然
     是可用的; 只有进入 decay 后, 剩余步数才影响学习率.
 """
@@ -23,7 +23,7 @@ from torch.optim.lr_scheduler import LambdaLR
 def wsd_factor(step: int, total_steps: int, warmup_steps: int, decay_ratio: float, final_ratio: float = 0.1) -> float:
     """返回第 step 步相对峰值学习率的倍数.
 
-    边界定义 (与计划书 4.3 节一致):
+    边界定义 (与设计说明 6 节一致):
         factor(0)      = 0
         factor(W)      = 1
         factor(S-D)    = 1
@@ -55,7 +55,7 @@ def build_scheduler(
 ) -> LambdaLR:
     """构造 LambdaLR.
 
-    LambdaLR 的 state_dict 只含 last_epoch, 与计划书 5.1 节第 3 项对应;
+    LambdaLR 的 state_dict 只含 last_epoch, 与设计说明 7 节第 3 项对应;
     lr 本身由上式给出, 因此恢复 last_epoch 就恢复了整条曲线.
     """
     lambda_fn = lambda step: wsd_factor(step, total_steps, warmup_steps, decay_ratio, final_ratio)  # noqa: E731

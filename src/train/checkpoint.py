@@ -1,6 +1,6 @@
 """检查点: 七项状态、确定性设置与原子写入.
 
-状态清单 (计划书 5.1 节):
+状态清单 (设计说明 7 节):
     1. model.state_dict()            权重与缓冲区
     2. optimizer.state_dict()        Adam 一阶、二阶矩
     3. scheduler.state_dict()        last_epoch (WSD 曲线由它唯一确定)
@@ -39,7 +39,7 @@ from torch.optim.lr_scheduler import LambdaLR
 from src.models.gpt import ModelConfig
 from src.train.config import TrainConfig
 
-# 检查点的命名与轮转策略 (计划书 5.2 节). 步数补零到固定宽度, 使文件名的
+# 检查点的命名与轮转策略 (设计说明 7 节). 步数补零到固定宽度, 使文件名的
 # 字典序与步数顺序一致; 轮转份数决定可回退的深度.
 CHECKPOINT_GLOB = "ckpt_*.pt"
 CHECKPOINT_STEP_WIDTH = 7

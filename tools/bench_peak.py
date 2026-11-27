@@ -1,6 +1,6 @@
 """bf16 矩阵乘峰值算力标定.
 
-理论 (计划书 1.1 与 7.1 节):
+理论 (设计说明 5.1 节):
     对 $(n, n) \\times (n, n)$ 的矩阵乘, 每个输出元素需要 $n$ 次乘加, 即
     $2n$ FLOP; 输出共 $n^2$ 个元素, 故总运算量
 
@@ -10,7 +10,7 @@
 
 为什么需要这个数:
     1. 7.1 节的 MFU = C_tok * tok/s / P_peak, 分母必须实测, 不能取厂商标称;
-    2. 计划书 1.1 从公开基线反推了 P_eff = 1.27e13 FLOP/s. 把该值除以本例
+    2. 设计说明 5.1 从公开基线反推了 P_eff = 1.27e13 FLOP/s. 把该值除以本例
        测得的峰值, 得到"计划吞吐需要多少 MFU". 若该比例超出常见范围
        [0.15, 0.50], 说明计划的时间预算不可达, 必须在 M4 之前改 batch 或目标.
 
@@ -38,7 +38,7 @@ import yaml
 
 from tools.count_params import closed_form, load_config
 
-# 计划书 1.1 从公开基线反推的有效算力. 这里作为常量出现, 便于与实测峰值比较.
+# 设计说明 5.1 从公开基线反推的有效算力. 这里作为常量出现, 便于与实测峰值比较.
 PLANNED_PEFF = 1.27e13  # FLOP/s
 
 # MFU 的合理窗口. 低于下界说明计划过于乐观, 高于上界说明测量或假设有误.
@@ -88,7 +88,7 @@ def measure_peak(size: int, reps: int, warmup: int) -> dict[str, float]:
 def describe_budget(model_config: Path | None, train_config: Path | None, peak_tflops: float) -> dict[str, float]:
     """由模型与训练配置推算每 token 的 FLOPs 与预测的 step time.
 
-    每 token 的训练 FLOPs 由计划书 1.1 的公式给出:
+    每 token 的训练 FLOPs 由设计说明 5.1 的公式给出:
 
         C_tok = 6N + 12 * L * T * d
 
@@ -162,7 +162,7 @@ def main() -> int:
     print(f"显存峰值:   {peak_mem_gib:.2f} GiB")
 
     if budget:
-        print("\n按计划书 1.1 的 P_eff = 1.27e13 FLOP/s 推算:")
+        print("\n按设计说明 5.1 的 P_eff = 1.27e13 FLOP/s 推算:")
         print(f"  参数量            {int(budget['params']):,}")
         print(f"  每 token FLOPs    {budget['c_tok_flops']:.4e}")
         print(f"  有效 batch        {int(budget['effective_batch_tokens']):,} token/步")

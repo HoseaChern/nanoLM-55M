@@ -1,6 +1,6 @@
 """RoPE: 旋转位置编码.
 
-公式 (计划书 3.4 节):
+公式 (设计说明 3.4 节):
 
     对第 i 对维度 (x_{2i}, x_{2i+1}), 在位置 m 处
 
@@ -74,7 +74,7 @@ def rotate(x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor) -> torch.Tenso
 class RoPE(nn.Module):
     """持有位置表, 并对输入的 Q 或 K 施加旋转.
 
-    只作用于 Q 与 K, 不作用于 V (计划书 3.4 节第 2 点).
+    只作用于 Q 与 K, 不作用于 V (设计说明 3.4 节第 2 点).
     """
 
     def __init__(self, head_dim: int, max_seq_len: int, base: float = 10000.0) -> None:

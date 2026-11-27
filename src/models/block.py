@@ -1,6 +1,6 @@
 """Pre-LN 解码器块.
 
-公式 (计划书 1.3 与 3.8 节):
+公式 (设计说明 3.2 节):
 
     x' = x + Attn( RMSNorm(x) )
     y  = x' + FFN( RMSNorm(x') )

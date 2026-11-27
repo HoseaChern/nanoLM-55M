@@ -43,9 +43,9 @@ from src.train.scheduler import build_scheduler
 from tools.nightly_report import main as nightly_report_main
 from tools.summarize_run import main as summarize_run_main
 
-# 命令行默认值 (计划书 4.1、5.2、11.6 节). 集中在此, 避免散落在参数定义里.
+# 命令行默认值 (设计说明 6 节、7 节与复现步骤 §5). 集中在此, 避免散落在参数定义里.
 DEFAULT_CHECKPOINT_EVERY = 250
-# 开发期默认 20; 正式训练显式传 200 (计划书 11.6.3)
+# 开发期默认 20; 正式训练显式传 200 (复现步骤 §5)
 DEFAULT_LOG_EVERY = 20
 # 默认关闭; 正式训练显式传 2000
 DEFAULT_EVAL_EVERY = 0

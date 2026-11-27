@@ -1,6 +1,6 @@
 """参数计数: 用两条独立路径核对模型参数量.
 
-理论依据见计划书 3.2 节. 对 $V$ 词表、$d$ 隐藏维、$L$ 层、$H$ 查询头、
+理论依据见设计说明 3.9 节. 对 $V$ 词表、$d$ 隐藏维、$L$ 层、$H$ 查询头、
 $H_{kv}$ 个 KV 头、$d_h = d/H$、前馈中间维 $d_{ff}$ 的结构, 有
 
     N = V*d + L*(2*d^2 + 2*d*H_kv*d_h + 3*d*d_ff + 2*d + 2*d_h) + d
@@ -19,7 +19,7 @@ $H_{kv}$ 个 KV 头、$d_h = d/H$、前馈中间维 $d_{ff}$ 的结构, 有
        参数表"摊平"写出来, 不依赖任何前向逻辑.
 
 两条路径必须给出同一个数. 若不等, 说明公式或清单之一写错, 脚本以非零状态
-退出; 这是配置改动后的第一道校验, 见计划书 11.2 节.
+退出; 这是配置改动后的第一道校验, 见复现步骤 §1.
 """
 
 from __future__ import annotations
@@ -113,7 +113,7 @@ def closed_form(config: dict[str, Any]) -> dict[str, int]:
 def parameter_inventory(config: dict[str, Any]) -> list[tuple[str, tuple[int, ...], str]]:
     """路径 2: 逐模块列出 (名称, 形状, 分量) 三元组.
 
-    每个形状对应计划书 3.8 节的一个实际张量, 名称沿用 PyTorch 的模块命名,
+    每个形状对应设计说明 3.9 节的一个实际张量, 名称沿用 PyTorch 的模块命名,
     以便与 M2 阶段真实模型的 `named_parameters()` 逐项对照.
     """
     vocab = config["vocab_size"]

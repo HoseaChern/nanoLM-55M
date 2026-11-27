@@ -1,4 +1,4 @@
-"""RoPE 的单元测试, 对应计划书 3.10 节表格第二行.
+"""RoPE 的单元测试, 对应复现步骤 §3.
 
 三项核心性质:
     1. 位置 0 的旋转是恒等映射;
@@ -64,7 +64,7 @@ def test_pair_order_matches_matrix_formula() -> None:
 def test_score_depends_only_on_relative_position() -> None:
     """固定 m-n, 改变绝对位置 m, <R_m q, R_n k> 必须不变.
 
-    这是 RoPE 编码相对位置的直接证据, 也是计划书 8.1 节的观察量.
+    这是 RoPE 编码相对位置的直接证据, 也是设计说明 9 节的观察量.
     """
     torch.manual_seed(0)
     head_dim = 8

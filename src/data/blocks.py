@@ -5,7 +5,7 @@
     block_order.npy    epoch 0 的块序置换, 长度 n_blocks
     stats.json         块数、块长、种子、哈希
 
-为什么用 blocks_seen 而不是 RNG 采样 (计划书 2.3 节步骤 5):
+为什么用 blocks_seen 而不是 RNG 采样 (设计说明 4.3 节):
     第 k 步读哪一个块由 $\\pi[k]$ 决定, 而 $\\pi$ 只依赖种子与 epoch. 因此
     "已消费多少块" 这一个整数就能唯一确定下一步的数据位置, 检查点不必保存
     数据采样器的内部状态.

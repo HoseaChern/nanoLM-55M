@@ -1,6 +1,6 @@
 """分类数据: 流式读取、分层采样、tokenize 与切分.
 
-数据来源 (计划书 6.1 节): THUCNews 新闻主题分类, 10 类. 这里使用
+数据来源 (设计说明 8 节): THUCNews 新闻主题分类, 10 类. 这里使用
 `SirlyDreamer/THUCNews` 的 parquet 分片, 字段为 title / text / label /
 label_id.
 
@@ -11,7 +11,7 @@ label_id.
 
 文本拼接:
     标题与正文用换行拼接. 分类任务取前 max_len 个 token, 因此标题总会被
-    保留; 正文超出部分截断 (计划书 6.1 节的截断策略).
+    保留; 正文超出部分截断 (设计说明 8 节的截断策略).
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from typing import Any
 import numpy as np
 import pyarrow.parquet as pq
 
-# 每类在每个集合中的样本数 (计划书 6.1 节的规模权衡: 用较小样本换多次对照)
+# 每类在每个集合中的样本数 (设计说明 8 节的规模权衡: 用较小样本换多次对照)
 SPLIT_SIZES = {"train": 500, "val": 150, "test": 150}
 
 # 分词器的 padding id. tinybrain 的 id 3 为 <pad>.

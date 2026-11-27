@@ -1,6 +1,6 @@
 """因果多头自注意力: QK-Norm + RoPE + SDPA.
 
-公式 (计划书 3.5 与 3.6 节):
+公式 (设计说明 3.5 与 3.6 节):
 
     Attn(Q, K, V) = softmax( Q K^T / sqrt(d_h) + M ) V
 
@@ -11,7 +11,7 @@
     x -> W_q/W_k/W_v -> 拆头 -> QK-Norm -> RoPE -> 缩放点积注意力 -> 合并头
       -> W_o
 
-为什么 QK-Norm 在 RoPE 之前 (计划书 3.5 节):
+为什么 QK-Norm 在 RoPE 之前 (设计说明 3.5 节):
     gamma = 1 时 RMSNorm 保证 $\\|q\\|_2 = \\|k\\|_2 = \\sqrt{d_h}$, 于是
 
         q^T k / sqrt(d_h) <= d_h / sqrt(d_h) = sqrt(d_h),
@@ -22,7 +22,7 @@
 
 实现分工:
     - 前向使用 `torch.nn.functional.scaled_dot_product_attention`, 由 PyTorch
-      选择 flash / memory-efficient 后端 (计划书 3.6 节);
+      选择 flash / memory-efficient 后端 (设计说明 3.6 节);
     - `reference_attention` 是逐步照抄公式的手写实现, 仅供测试做数值对照,
       不进入训练路径.
 """
@@ -127,7 +127,7 @@ class CausalSelfAttention(nn.Module):
         q = self.rope(q)
         k = self.rope(k)
 
-        # 4. 因果注意力. 训练时 dropout 为 0 (计划书 3.1 节未列 dropout, 默认关闭).
+        # 4. 因果注意力. 训练时 dropout 为 0 (设计说明 3.1 节未列 dropout, 默认关闭).
         if reference:
             out = reference_attention(q, k, v, is_causal=True)
         else:

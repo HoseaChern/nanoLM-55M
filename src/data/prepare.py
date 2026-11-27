@@ -1,13 +1,13 @@
 """数据管线: 从 tinybrain nano parquet 生成训练块.
 
-流程 (计划书 2.3 节):
+流程 (设计说明 4.2 与 4.3 节):
     1. 逐批读取 parquet 的 `text` 列;
     2. 按每篇文档文本的 SHA-256 做文档级划分, 1% 进验证集;
     3. 每篇追加 eos, 按 Batch 写入 uint16 一维流;
     4. 把两条流按 block_size 定长切块, 只在流末尾丢弃残段;
     5. 以 seed + epoch 生成块序置换并存盘.
 
-为什么是 packing 而不是按文档截断 (计划书 2.3 节步骤 4):
+为什么是 packing 而不是按文档截断 (设计说明 4.3 节):
     nano 档共 54 万篇、0.99 B token, 平均每篇约 1833 token. 若只在文档起点
     取块并在 512 处截断, 可用 token 的上界是
 
@@ -16,7 +16,7 @@
     相对 0.99 B 损失约 72%, 达不到 1 B 的训练目标. packing 只在文档之间插入
     EOS, 不丢弃文档中段, 因此训练块可以覆盖全部 token.
 
-记账恒等式 (计划书 11.3 节):
+记账恒等式 (复现步骤 §2):
     设 total 为全部 token 数(含每篇一个 EOS), blocks 为切出的块数,
     tail 为流末尾不足一块的 token 数, 则
 
@@ -43,7 +43,7 @@ import pyarrow.parquet as pq
 from tokenizers import Tokenizer
 from tqdm import tqdm
 
-# 与计划书 2.3 节一致: 文档的哈希落在 [0, VAL_PERCENT) 时进入验证集.
+# 与设计说明 4.2 与 4.3 节一致: 文档的哈希落在 [0, VAL_PERCENT) 时进入验证集.
 VAL_PERCENT = 1
 
 
@@ -210,7 +210,7 @@ def unigram_entropy_bits(counts: np.ndarray) -> float:
         H1 = -sum_v p_v * log2(p_v),  p_v = count_v / sum(counts).
 
     这是"不看上下文"的最优预测. 模型损失必须明显低于它, 才能说明学到了
-    上下文依赖; 计划书 8.1 节以该值作为验收参照.
+    上下文依赖; 设计说明 9 节以该值作为验收参照.
     """
     total = int(counts.sum())
     if total == 0:

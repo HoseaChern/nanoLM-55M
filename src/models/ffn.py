@@ -1,6 +1,6 @@
 """SwiGLU 前馈网络.
 
-公式 (计划书 3.7 节):
+公式 (设计说明 3.7 节):
 
     FFN(x) = W_down ( SiLU(W_gate x) * (W_up x) )
     SiLU(z) = z * sigmoid(z)
