@@ -7,6 +7,10 @@ Chinese classification tasks. Implementation and experiments were completed on
 2026-11-22 and frozen at tag `m6-complete`; M7–M9 (inference,
 ablation, visualization) were added on 2026-11-27.
 
+Code: <https://github.com/HoseaChern/nanoLM-55M> ·
+Weights: <https://huggingface.co/HoseaChern/nanoLM-55M> ·
+Report: [docs/report/report.pdf](docs/report/report.pdf)
+
 ## Key results
 
 | Item | Result |

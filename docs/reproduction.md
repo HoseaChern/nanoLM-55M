@@ -323,7 +323,26 @@ throughput ablation`); `--prompt` 与 `--max-seq-len` 控制注意力图的输�
 `--layer` 选择单层图, 默认最后一层. 逐类 F1 读取
 `experiments/logs/m6/raw/`, 吞吐与消融分别读取 `m7/` 与 `m8/`.
 
-## 11. 交付前检查
+## 11. 发布权重
+
+导出推理所需的权重、配置、分词器与模型卡(不含优化器状态):
+
+```bash
+uv run python -m scripts.export_hf --out-dir dist/hf-nanolm-55m
+```
+
+输出含 `model.safetensors`(fp32, 55,326,720 个元素)、`config.yaml`、
+`tokenizer.json`、`README.md` 与 `LICENSE`. 绑定嵌入只保存一份
+`token_embedding.weight`, 加载时用 `strict=False`.
+
+上传到 Hugging Face(需先 `uv run hf auth login`):
+
+```bash
+uv run hf repo create HoseaChern/nanoLM-55M --repo-type model --exist-ok
+uv run hf upload HoseaChern/nanoLM-55M dist/hf-nanolm-55m --repo-type model
+```
+
+## 12. 交付前检查
 
 ```bash
 uv run ruff format --check .

@@ -13,6 +13,7 @@
 | 排查环境或运行故障 | [troubleshooting.md](troubleshooting.md) |
 | 查文献 | [references.md](references.md) |
 | 阅读总报告 | [report/report.pdf](report/report.pdf) |
+| 下载最终权重 | <https://huggingface.co/HoseaChern/nanoLM-55M> |
 
 依赖关系为 `design → reproduction → experiments`; `troubleshooting` 与
 `references` 可随时查阅.
@@ -50,6 +51,7 @@
 | `scripts/finetune_lora.py` | LoRA 微调 | 用户直接(§7) |
 | `scripts/visualize.py` | 生成报告用图 | 用户直接(§10) |
 | `scripts/ablate.py` | 架构消融(支持 `--seed` 噪声对照) | 用户直接(§9) |
+| `scripts/export_hf.py` | 导出权重、配置与模型卡 | 用户直接(§11) |
 
 ### 工具
 
@@ -103,3 +105,4 @@
 | `docs/figures/*.png` | 报告用图, 由 `scripts/visualize.py` 生成 |
 | `docs/report/report.tex` | 总报告源文件(xelatex) |
 | `docs/report/report.pdf` | 总报告编译产物 |
+| `docs/hf_model_card.md` | Hugging Face 模型卡源文件 |

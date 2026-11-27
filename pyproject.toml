@@ -17,9 +17,11 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "huggingface-hub>=2.4.0",
     "matplotlib>=3.11.2",
     "pytest",
     "ruff",
+    "safetensors>=0.8.0",
 ]
 
 [[tool.uv.index]]

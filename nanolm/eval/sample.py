@@ -8,8 +8,9 @@
 
     temperature 越低越接近贪心; top_k 限制候选, 避免从长尾取到明显不合理的词.
 
-本实现不使用 KV 缓存: 每次重新前向整个窗口. 在 55 M 参数、长度 1024 的规模
-下, 生成数十个 token 的开销可以接受, 换来的是与训练完全相同的代码路径.
+默认使用 KV 缓存: 首次前向 prompt 后只送入新 token, 历史 K/V 复用; 传入
+use_cache=False 时每步重新前向整个窗口, 作为等价性对照. 两条路径的 logits
+在相同前缀上一致, 由 tests/test_cache.py 验证.
 """
 
 from __future__ import annotations

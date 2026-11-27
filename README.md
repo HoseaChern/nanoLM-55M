@@ -5,6 +5,10 @@ Decoder-only 语言模型, 完成 1.50 B token 预训练、生成样例与两个
 的微调对照. M0–M6 于 2026-11-22 完成并冻结在 tag `m6-complete`;
 M7–M9(推理、消融与可视化)于 2026-11-27 追加.
 
+代码: <https://github.com/HoseaChern/nanoLM-55M> ·
+权重: <https://huggingface.co/HoseaChern/nanoLM-55M> ·
+报告: [docs/report/report.pdf](docs/report/report.pdf)
+
 ## 关键结果
 
 | 项目 | 结果 |
