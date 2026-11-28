@@ -20,10 +20,14 @@ from nanolm.models.rope import build_tables, rotate
 # Agg 后端必须在导入 pyplot 前设置, 以便在无显示环境运行.
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+import seaborn as sns  # noqa: E402
 
-# 中文标签需要 CJK 字体; 缺失时回退 DejaVu Sans, 仅影响显示.
+# 统一风格: 论文上下文、白底网格、低饱和配色. 字体仍需单独指定 CJK.
+sns.set_theme(context="paper", style="whitegrid", palette="deep")
 plt.rcParams["font.sans-serif"] = ["Noto Sans CJK JP", "Noto Sans CJK TC", "DejaVu Sans"]
 plt.rcParams["axes.unicode_minus"] = False
+
+PALETTE = sns.color_palette("deep")
 
 
 @torch.no_grad()
@@ -82,6 +86,7 @@ def plot_attention(weights: np.ndarray, tokens: list[str], path: Path, title: st
     mean = weights.mean(axis=0)
     figure, axis = plt.subplots(figsize=(6.4, 5.6))
     image = axis.imshow(mean, cmap="viridis", aspect="auto")
+    axis.grid(False)
     figure.colorbar(image, ax=axis, fraction=0.046, pad=0.04)
     step = max(1, len(tokens) // 8)
     ticks = list(range(0, len(tokens), step))
@@ -101,6 +106,7 @@ def plot_rope(matrix: np.ndarray, path: Path) -> None:
     """左图为相似度矩阵, 右图为不同 m 下的剖线, 显示只依赖 n-m."""
     figure, (left, right) = plt.subplots(1, 2, figsize=(11, 4.6))
     image = left.imshow(matrix, cmap="RdBu_r", aspect="auto")
+    left.grid(False)
     figure.colorbar(image, ax=left, fraction=0.046, pad=0.04)
     left.set_xlabel("n")
     left.set_ylabel("m")
@@ -148,6 +154,7 @@ def plot_confusion(matrix: np.ndarray, labels: list[str], path: Path) -> None:
     """绘制混淆矩阵, 单元格为计数."""
     figure, axis = plt.subplots(figsize=(8.2, 7.2))
     image = axis.imshow(matrix, cmap="Blues")
+    axis.grid(False)
     figure.colorbar(image, ax=axis, fraction=0.046, pad=0.04)
     axis.set_xticks(range(len(labels)))
     axis.set_yticks(range(len(labels)))
@@ -185,6 +192,7 @@ def plot_attention_layers(per_layer: list[np.ndarray], path: Path, title: str) -
 
     for index, (axis, weights) in enumerate(zip(axes.flat, per_layer, strict=False)):
         image = axis.imshow(weights.mean(axis=0), cmap="viridis", aspect="auto")
+        axis.grid(False)
         axis.set_title(f"layer {index}", fontsize=9)
         axis.set_xticks([])
         axis.set_yticks([])
@@ -207,17 +215,17 @@ def plot_throughput(payload: dict, path: Path) -> None:
     speedup = [point["speedup"] for point in points]
 
     figure, axis = plt.subplots(figsize=(7.2, 4.4))
-    axis.plot(tokens, cache, marker="o", label="KV cache")
-    axis.plot(tokens, recompute, marker="s", label="recompute")
+    axis.plot(tokens, cache, marker="o", label="KV cache", color=PALETTE[0])
+    axis.plot(tokens, recompute, marker="s", label="recompute", color=PALETTE[1])
     axis.set_xlabel("prompt tokens")
     axis.set_ylabel("tokens per second")
     axis.grid(alpha=0.3)
-    axis.legend(loc="upper right")
+    axis.legend(loc="center left")
 
     right = axis.twinx()
-    right.plot(tokens, speedup, color="tab:green", linestyle="--", marker="^", label="speedup")
+    right.plot(tokens, speedup, color=PALETTE[2], linestyle="--", marker="^", label="speedup")
     right.set_ylabel("speedup (x)")
-    right.legend(loc="center right")
+    right.legend(loc="lower right")
 
     axis.set_title("decoding throughput vs. context length")
     figure.tight_layout()
@@ -231,7 +239,7 @@ def plot_ablation(results: list[dict], baseline: float, path: Path, seed2: dict 
     order = np.argsort(deltas)
     names = [results[index]["variant"] for index in order]
     values = [deltas[index] for index in order]
-    colors = ["tab:red" if value > 0 else "tab:blue" for value in values]
+    colors = [PALETTE[3] if value > 0 else PALETTE[0] for value in values]
 
     figure, axis = plt.subplots(figsize=(7.0, 4.2))
     axis.barh(names, values, color=colors, alpha=0.8)
@@ -289,6 +297,7 @@ def plot_class_f1(per_variant: dict[str, np.ndarray], labels: list[str], path: P
             per_variant[variant],
             width,
             label=variant,
+            color=PALETTE[offset],
         )
 
     axis.set_xticks(index)
