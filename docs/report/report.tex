@@ -216,14 +216,16 @@ $d_h=64$，中间维 $d_{ff}=1408$，上下文长度 1024，词表 32768，嵌�
                 head/logits}
         \draw[->] (\a) -- (\b);
 
-        % 残差旁路: 从子层输入绕到相加节点
-        \draw[->, rounded corners=3pt] (emb.east) -- ++(8mm,0) |- (add1.east);
-        \draw[->, rounded corners=3pt] (add1.east) -- ++(8mm,0) |- (add2.east);
+        % 残差旁路: 竖段放在矩形节点之外, 避免穿过 RMSNorm 与 FFN
+        \coordinate (skip1) at ([xshift=8mm]norm1.east);
+        \coordinate (skip2) at ([xshift=16mm]norm1.east);
+        \draw[->, rounded corners=3pt] (emb.east) -- (emb.east -| skip1) |- (add1.east);
+        \draw[->, rounded corners=3pt] (add1.east) -- (add1.east -| skip2) |- (add2.east);
 
         % 左侧大括号标注重复次数; 两端取同一 x 坐标, 避免因节点宽度不同而倾斜
-        \coordinate (braceTop) at ([xshift=-4mm]norm1.north west);
-        \coordinate (braceBottom) at (braceTop |- add2.south);
-        \draw[decorate, decoration={brace, amplitude=4pt, mirror}, thick]
+        \coordinate (braceTop) at ([xshift=-4mm]norm1.south west);
+        \coordinate (braceBottom) at (braceTop |- add2.north);
+        \draw[decorate, decoration={brace, amplitude=4pt}, thick]
         (braceTop) -- (braceBottom)
         node[midway, left=5pt, align=center, font=\footnotesize]
         {$\times 12$\\层};
