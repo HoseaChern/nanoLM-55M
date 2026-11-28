@@ -11,6 +11,8 @@
 \usepackage{hyperref}
 \usepackage{enumitem}
 \usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,decorations.pathreplacing}
 
 \graphicspath{{../figures/}}
 \hypersetup{colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black}
@@ -18,42 +20,35 @@
 \setlist{nosep,leftmargin=2em}
 
 \title{\textbf{在 8\,GB 显卡上从零训练 55\,M 参数中文 GPT：\\架构、预训练、微调与推理}}
-\author{Anonymous}
+\author{HoseaChern\thanks{学习性复现项目。代码：\url{https://github.com/HoseaChern/nanoLM-55M}；
+权重：\url{https://huggingface.co/HoseaChern/nanoLM-55M}（访问日期 2026-11-28）。}}
 \date{2026 年 11 月}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-本文在单张 RTX 4060 Laptop（8\,GB 显存）上，以 PyTorch 从零实现并训练一个
-55{,}326{,}720 参数的 Decoder-only 中文语言模型，覆盖数据管线、预训练、断点
-续训、分类微调、推理优化与结构消融的完整闭环。模型采用 Pre-LN、RMSNorm、
-RoPE、QK-Norm、SwiGLU 与绑定词嵌入，在 1.50\,B token 上以 bf16 混合精度和
-WSD 学习率调度训练 15{,}274 步。验证损失为 2.9349\,nats/token
-（4.2342\,bit/token），比训练语料的一阶熵 11.8063\,bit/token 低
-7.5721\,bit/token；\texttt{torch.compile} 使吞吐提高 1.82 倍，峰值显存由
-6.16\,GB 降至 3.93\,GB。在 THUCNews 14 类与 ChnSentiCorp 二分类任务上，全参
-微调的 macro-F1 分别为 $0.9381\pm0.0009$ 与 $0.9150\pm0.0071$，均显著高于
-随机初始化基线。推理侧实现 KV cache 与 RoPE 位置偏移，600 token 上下文下
-解码吞吐由 65.4\,tok/s 提升到 220.6\,tok/s（3.37 倍），960 token 时达 4.94 倍。
-120 步同预算消融表明 Pre-LN 与 RoPE 是不可省略的组件；GELU 前馈在该短预算下
-收敛更快，但因参数量同时改变，不能据此推断结构更优。全部代码、测试、日志与
-绘图脚本公开，75 项单元测试与 CI lint 通过。
+    本文是一个学习性复现项目，目的不是提出新的模型结构，而是在单卡 8\,GB、
+    约 15 小时的资源约束下走通从零训练中文 GPT 的完整流程，并核对关键结构选择。
+    本文在单张 RTX 4060 Laptop（8\,GB 显存）上，以 PyTorch 从零实现并训练一个
+    55{,}326{,}720 参数的 Decoder-only 中文语言模型，覆盖数据管线、预训练、断点
+    续训、分类微调、推理优化与结构消融的完整闭环。模型采用 Pre-LN、RMSNorm、
+    RoPE、QK-Norm、SwiGLU 与绑定词嵌入，在 1.50\,B token 上以 bf16 混合精度和
+    WSD 学习率调度训练 15{,}274 步。验证损失为 2.9349\,nats/token
+    （4.2342\,bit/token），比训练语料的一阶熵 11.8063\,bit/token 低
+    7.5721\,bit/token；\texttt{torch.compile} 使吞吐提高 1.82 倍，峰值显存由
+    6.16\,GB 降至 3.93\,GB。在 THUCNews 14 类与 ChnSentiCorp 二分类任务上，全参
+    微调的 macro-F1 分别为 $0.9381\pm0.0009$ 与 $0.9150\pm0.0071$，均显著高于
+    随机初始化基线。推理侧实现 KV cache 与 RoPE 位置偏移，600 token 上下文下
+    解码吞吐由 65.4\,tok/s 提升到 220.6\,tok/s（3.37 倍），960 token 时达 4.94 倍。
+    120 步同预算消融表明 Pre-LN 与 RoPE 是不可省略的组件；GELU 前馈在该短预算下
+    收敛更快，但因参数量同时改变，不能据此推断结构更优。全部代码、测试、日志与
+    绘图脚本公开，75 项单元测试与 CI lint 通过。
 \end{abstract}
 
 \noindent\textbf{关键词：} 小语言模型；从零训练；Pre-LN；RoPE；SwiGLU；
 KV cache；LoRA；中文文本分类
 
-\vspace{1.2em}
-\begin{center}
-\fbox{\parbox{0.92\textwidth}{
-\textbf{代码与模型.} 实现与实验记录见文献~\cite{nanolmrepo}：
-\url{https://github.com/HoseaChern/nanoLM-55M}；\
-最终权重见文献~\cite{nanolmmodel}：
-\url{https://huggingface.co/HoseaChern/nanoLM-55M}。\\
-两者均以 Apache-2.0 许可发布，访问日期 2026-11-27。
-}}
-\end{center}
 
 \tableofcontents
 \newpage
@@ -76,27 +71,35 @@ KV cache；LoRA；中文文本分类
 Chinchilla 计算最优区间附近\cite{hoffmann2022chinchilla}，避免训练不足
 导致的错误归因。
 
+需要明确项目定位：这是一个学习性复现项目，不以提出新结构或刷新指标为目标。
+全部计算资源为一台 RTX 4060 Laptop（8\,GB）、约 15 小时训练时间和一份
+0.99\,B token 的公开中文语料，不含任何额外算力或人工标注。项目的价值在于
+把从数据到部署的每个环节写成可核对的形式：公式、代码、测试、原始日志与
+失败记录一一对应，读者可以复算每一个数字。
+
 \subsection{目标与贡献}
 
 目标是在不依赖现成模型权重与训练框架的前提下，给出可复现的实现、可核对的
-数值与可追溯的设计依据。主要贡献如下。
+数值与可追溯的设计依据。在上述定位下，本文的贡献属于工程与实证层面，而非
+方法创新：
 
 \begin{enumerate}[label=(\arabic*)]
-  \item \textbf{完整实现与预算标定。}从零实现数据管线、模型、训练循环、
-        断点续训与评测，参数量由闭式公式与代码双路核对；在 8\,GB 显存内
-        以 27.7\,K\,tok/s 完成 1.50\,B token 预训练。
-  \item \textbf{结构选择与消融。}对 Pre-LN、RMSNorm、RoPE、QK-Norm、
-        SwiGLU 与绑定嵌入逐项给出公式依据，并用 120 步同预算实验检验其
-        早期收敛贡献。
-  \item \textbf{微调对照。}在同一骨干上比较全参微调、随机初始化、线性探针
-        与 LoRA\cite{hu2021lora}，用三个种子报告均值与标准差，量化预训练
-        表示的迁移收益。
-  \item \textbf{推理优化。}实现 KV cache 与 RoPE 位置偏移，给出复杂度分析、
-        等价性测试与 128--960 token 的吞吐扫描。
-  \item \textbf{可核对的证据链。}75 项单元测试、持续集成 lint、按里程碑归档
-        的原始日志，以及由检查点直接生成的注意力、RoPE、损失、混淆矩阵、
-        逐类 F1、吞吐与消融图。代码与权重分别公开于文献~\cite{nanolmrepo}
-        与~\cite{nanolmmodel}。
+    \item \textbf{完整实现与预算标定。}从零实现数据管线、模型、训练循环、
+          断点续训与评测，参数量由闭式公式与代码双路核对；在 8\,GB 显存内
+          以 27.7\,K\,tok/s 完成 1.50\,B token 预训练。
+    \item \textbf{结构选择与消融。}对 Pre-LN、RMSNorm、RoPE、QK-Norm、
+          SwiGLU 与绑定嵌入逐项给出公式依据，并用 120 步同预算实验检验其
+          早期收敛贡献。
+    \item \textbf{微调对照。}在同一骨干上比较全参微调、随机初始化、线性探针
+          与 LoRA\cite{hu2021lora}，用三个种子报告均值与标准差，量化预训练
+          表示的迁移收益。
+    \item \textbf{推理优化。}实现 KV cache 与 RoPE 位置偏移，给出复杂度分析、
+          等价性测试与 128--960 token 的吞吐扫描。
+    \item \textbf{可核对的证据链。}75 项单元测试、持续集成 lint、按里程碑归档
+          的原始日志，以及由检查点直接生成的注意力、RoPE、损失、混淆矩阵、
+          逐类 F1、吞吐与消融图。代码与权重分别公开于文献~\cite{nanolmrepo}
+          与~\cite{nanolmmodel}，并在第~\ref{sec:availability} 节说明许可与
+          使用方式。
 \end{enumerate}
 
 \subsection{报告结构}
@@ -156,14 +159,14 @@ KV cache 复用历史键值，把每步注意力代价从 $O(t^2)$ 降到 $O(t)$
 
 给定 token 序列 $x_{1:T}$，模型参数为 $\theta$，自回归目标为
 \begin{equation}
-  \mathcal{L}(\theta) = -\frac{1}{T}\sum_{t=1}^{T}\log p_\theta(x_t\mid x_{<t}).
-  \label{eq:loss}
+    \mathcal{L}(\theta) = -\frac{1}{T}\sum_{t=1}^{T}\log p_\theta(x_t\mid x_{<t}).
+    \label{eq:loss}
 \end{equation}
 损失以 nats/token 记录；换算为 bit/token 时除以 $\ln 2$。验证损失与语料
 一阶熵
 \begin{equation}
-  H_1 = -\sum_{v=1}^{V} p_v\log_2 p_v
-  \label{eq:h1}
+    H_1 = -\sum_{v=1}^{V} p_v\log_2 p_v
+    \label{eq:h1}
 \end{equation}
 比较，$H_1$ 是不看上下文时的最优预测，$V=32768$。
 
@@ -173,34 +176,85 @@ KV cache 复用历史键值，把每步注意力代价从 $O(t^2)$ 降到 $O(t)$
 $d_h=64$，中间维 $d_{ff}=1408$，上下文长度 1024，词表 32768，嵌入与输出层
 绑定。每个块为
 \begin{equation}
-  x' = x + \mathrm{Attn}\big(\mathrm{Norm}(x)\big),\qquad
-  y  = x' + \mathrm{FFN}\big(\mathrm{Norm}(x')\big).
-  \label{eq:block}
+    x' = x + \mathrm{Attn}\big(\mathrm{Norm}(x)\big),\qquad
+    y  = x' + \mathrm{FFN}\big(\mathrm{Norm}(x')\big).
+    \label{eq:block}
 \end{equation}
+整体数据流如图~\ref{fig:arch}：token 先经嵌入进入 $L=12$ 个结构相同的块，
+每个块内依次为 RMSNorm、因果注意力、残差相加、RMSNorm、SwiGLU 前馈与
+残差相加；末端 RMSNorm 后接与嵌入绑定的输出层。
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+            font=\small,
+            >={Stealth[length=2.2mm]},
+            node distance=4.5mm,
+            stage/.style={draw, rounded corners=2pt, text width=64mm,
+                    minimum height=8mm, align=center, fill=blue!4},
+            io/.style={stage, fill=gray!10},
+            sum/.style={draw, circle, inner sep=1pt, minimum size=6mm, fill=white},
+        ]
+        \node[io] (tok) {token ids $x_{1:T}$};
+        \node[io, above=of tok] (emb) {Token embedding\\[-1pt]
+            {\footnotesize $V=32768,\ d=512$}};
+        \node[stage, above=of emb] (norm1) {RMSNorm};
+        \node[stage, above=of norm1] (attn) {Causal self-attention（8 头）\\[-1pt]
+            {\footnotesize QK-Norm $\to$ RoPE $\to$ SDPA}};
+        \node[sum, above=of attn] (add1) {$+$};
+        \node[stage, above=of add1] (norm2) {RMSNorm};
+        \node[stage, above=of norm2] (ffn) {SwiGLU FFN\\[-1pt]
+            {\footnotesize $d_{ff}=1408$}};
+        \node[sum, above=of ffn] (add2) {$+$};
+        \node[stage, above=of add2] (normf) {Final RMSNorm};
+        \node[stage, above=of normf] (head) {LM head（与嵌入绑定）\\[-1pt]
+            {\footnotesize $d\times V$}};
+        \node[io, above=of head] (logits) {logits $p(x_t\mid x_{<t})$};
+
+        \foreach \a/\b in {tok/emb, emb/norm1, norm1/attn, attn/add1,
+                add1/norm2, norm2/ffn, ffn/add2, add2/normf, normf/head,
+                head/logits}
+        \draw[->] (\a) -- (\b);
+
+        % 残差旁路: 从子层输入绕到相加节点
+        \draw[->, rounded corners=3pt] (emb.east) -- ++(8mm,0) |- (add1.east);
+        \draw[->, rounded corners=3pt] (add1.east) -- ++(8mm,0) |- (add2.east);
+
+        % 左侧大括号标注重复次数
+        \draw[decorate, decoration={brace, amplitude=4pt, mirror}, thick]
+        ([xshift=-4mm]norm1.north west) -- ([xshift=-4mm]add2.south west)
+        node[midway, left=5pt, align=center, font=\footnotesize]
+        {$\times 12$\\层};
+    \end{tikzpicture}
+    \caption{模型结构与单个 Decoder 块的数据流。右侧弧线为残差旁路，
+        左括号表示该块重复 12 次；输出层与词嵌入共享权重。}
+    \label{fig:arch}
+\end{figure}
+
 归一化为
 \begin{equation}
-  \mathrm{RMSNorm}(x) = \frac{x}{\sqrt{\frac{1}{d}\sum_{i=1}^{d}x_i^2+\epsilon}}
-  \odot\gamma ,
-  \label{eq:rmsnorm}
+    \mathrm{RMSNorm}(x) = \frac{x}{\sqrt{\frac{1}{d}\sum_{i=1}^{d}x_i^2+\epsilon}}
+    \odot\gamma ,
+    \label{eq:rmsnorm}
 \end{equation}
 其中 $\epsilon=10^{-6}$，计算在 fp32 下完成再降回输入精度。
 
 RoPE 对每对维度施加位置相关的旋转：
 \begin{equation}
-  \begin{pmatrix} x'_{2i} \\ x'_{2i+1} \end{pmatrix}
-  = \begin{pmatrix} \cos m\theta_i & -\sin m\theta_i \\
-                    \sin m\theta_i &  \cos m\theta_i \end{pmatrix}
-  \begin{pmatrix} x_{2i} \\ x_{2i+1} \end{pmatrix},
-  \qquad \theta_i = 10000^{-2i/d_h}.
-  \label{eq:rope}
+    \begin{pmatrix} x'_{2i} \\ x'_{2i+1} \end{pmatrix}
+    = \begin{pmatrix} \cos m\theta_i & -\sin m\theta_i \\
+                    \sin m\theta_i & \cos m\theta_i\end{pmatrix}
+    \begin{pmatrix} x_{2i} \\ x_{2i+1} \end{pmatrix},
+    \qquad \theta_i = 10000^{-2i/d_h}.
+    \label{eq:rope}
 \end{equation}
 旋转矩阵正交，且 $R_m^\top R_n=R_{n-m}$，故
 $\langle R_m q,R_n k\rangle$ 只依赖 $m-n$。注意力为
 \begin{equation}
-  \mathrm{Attn}(Q,K,V)=\mathrm{softmax}\left(\frac{QK^\top}{\sqrt{d_h}}+M\right)V,
-  \qquad
-  M_{ij}=\begin{cases}-\infty,& j>i,\\ 0,& j\le i.\end{cases}
-  \label{eq:attn}
+    \mathrm{Attn}(Q,K,V)=\mathrm{softmax}\left(\frac{QK^\top}{\sqrt{d_h}}+M\right)V,
+    \qquad
+    M_{ij}=\begin{cases}-\infty,& j>i,\\ 0,& j\le i.\end{cases}
+    \label{eq:attn}
 \end{equation}
 实现调用 PyTorch 的 \texttt{scaled\_dot\_product\_attention}\cite{pytorch_sdpa}，
 并保留逐项实现作为数值对照。
@@ -208,21 +262,21 @@ $\langle R_m q,R_n k\rangle$ 只依赖 $m-n$。注意力为
 QK-Norm 的顺序为投影、逐头 RMSNorm、RoPE、注意力。当 $\gamma=\mathbf{1}$ 时
 $\|q\|_2=\|k\|_2=\sqrt{d_h}$，由 Cauchy--Schwarz 不等式
 \begin{equation}
-  \frac{q^\top k}{\sqrt{d_h}}\le\sqrt{d_h}=8,
-  \label{eq:qkbound}
+    \frac{q^\top k}{\sqrt{d_h}}\le\sqrt{d_h}=8,
+    \label{eq:qkbound}
 \end{equation}
 softmax 输入被限制在 $[-8,8]$。旋转保范数，该上界在 RoPE 前后都成立。
 
 前馈为
 \begin{equation}
-  \mathrm{FFN}(x)=W_{\text{down}}\big(\mathrm{SiLU}(W_{\text{gate}}x)\odot
-  (W_{\text{up}}x)\big),\qquad \mathrm{SiLU}(z)=z\sigma(z).
-  \label{eq:swiglu}
+    \mathrm{FFN}(x)=W_{\text{down}}\big(\mathrm{SiLU}(W_{\text{gate}}x)\odot
+    (W_{\text{up}}x)\big),\qquad \mathrm{SiLU}(z)=z\sigma(z).
+    \label{eq:swiglu}
 \end{equation}
 参数量为
 \begin{equation}
-  N=Vd+L\Big(2d^2+2dH_{kv}d_h+3dd_{ff}+2d+2d_h\Big)+d,
-  \label{eq:params}
+    N=Vd+L\Big(2d^2+2dH_{kv}d_h+3dd_{ff}+2d+2d_h\Big)+d,
+    \label{eq:params}
 \end{equation}
 代入配置得 $N=55{,}326{,}720$。用同一公式复算公开基线
 \cite{vertex}（$V=32000$，$d=384$，$L=10$，$H_{kv}=2$，$d_{ff}=1536$）得
@@ -259,13 +313,13 @@ $2\times10^{-3}$ 的 24.9，故取 $10^{-3}$。
 调度采用 WSD\cite{minicpm,wsd}。设总步数 $S$、warmup $W=300$、衰减比例
 $0.2$、衰减步数 $D=\lfloor0.2S\rfloor$、峰值 $\eta$：
 \begin{equation}
-  \mathrm{lr}(t)=
-  \begin{cases}
-    \eta\,t/W, & t<W,\\
-    \eta, & W\le t<S-D,\\
-    \eta\bigl(1-0.9\,(t-(S-D))/D\bigr), & S-D\le t\le S.
-  \end{cases}
-  \label{eq:wsd}
+    \mathrm{lr}(t)=
+    \begin{cases}
+        \eta\,t/W,                          & t<W,           \\
+        \eta,                               & W\le t<S-D,    \\
+        \eta\bigl(1-0.9\,(t-(S-D))/D\bigr), & S-D\le t\le S.
+    \end{cases}
+    \label{eq:wsd}
 \end{equation}
 前向使用 bf16 autocast，不使用 GradScaler，因为 bf16 与 fp32 的指数位相同；
 梯度累积 16 步。有效批量 $6\times1023\times16=98{,}208$ token/步，总预算
@@ -276,23 +330,23 @@ $15{,}274$ 步，约 1.50\,B token，对应训练语料约 1.52 个 epoch。
 分类头为 \texttt{RMSNorm}$\to$\texttt{Linear}$(d,C)$，取序列最后一个有效
 token 的隐藏状态：
 \begin{equation}
-  h=H_{t^*},\qquad t^*=\sum_t m_t-1,
-  \label{eq:pool}
+    h=H_{t^*},\qquad t^*=\sum_t m_t-1,
+    \label{eq:pool}
 \end{equation}
 其中 $m_t$ 为 attention mask。分类目标为交叉熵，主指标为 macro-F1：
 \begin{equation}
-  F_1^{\text{macro}}=\frac{1}{C}\sum_{c=1}^{C}
-  \frac{2P_cR_c}{P_c+R_c}.
-  \label{eq:f1}
+    F_1^{\text{macro}}=\frac{1}{C}\sum_{c=1}^{C}
+    \frac{2P_cR_c}{P_c+R_c}.
+    \label{eq:f1}
 \end{equation}
 
 对照四组：全参微调（full）、随机初始化全参微调（random）、冻结骨干的线性
 探针（probe）与 LoRA。LoRA 把权重替换为
 \begin{equation}
-  W' = W + \frac{\alpha}{r}BA,\qquad
-  A\in\mathbb{R}^{r\times d_{\text{in}}},\;
-  B\in\mathbb{R}^{d_{\text{out}}\times r},
-  \label{eq:lora}
+    W' = W + \frac{\alpha}{r}BA,\qquad
+    A\in\mathbb{R}^{r\times d_{\text{in}}},\;
+    B\in\mathbb{R}^{d_{\text{out}}\times r},
+    \label{eq:lora}
 \end{equation}
 $B$ 初始化为零，因此训练起点与预训练权重等价。取 $r=8$、$\alpha=16$，
 作用于每层的 \texttt{q\_proj} 与 \texttt{v\_proj}。微调配方为 3 个 epoch、
@@ -306,8 +360,8 @@ $O(td^2)$，总代价随生成长度平方增长。缓存每层键值后，第 $
 无关。缓存形状为 $(B,H,T_{\text{past}},d_h)$，新 token 的位置由 RoPE 的
 offset 给出：
 \begin{equation}
-  m=T_{\text{past}},
-  \label{eq:ropeoffset}
+    m=T_{\text{past}},
+    \label{eq:ropeoffset}
 \end{equation}
 只需在位置表上切片，不改变式~\eqref{eq:rope}。带缓存时新 token 位于末尾，
 可看到全部已缓存位置，因果掩码退化为无掩码；一次送入多个新 token 时需要
@@ -328,10 +382,10 @@ GELU 前馈（中间维 2048）与解绑词嵌入。主模型与 baseline 各跑
 准确率与 macro-F1 的均值与标准差；训练效率报告 step time、吞吐、峰值显存与
 模型浮点利用率
 \begin{equation}
-  \mathrm{MFU}=\frac{C_{\text{tok}}\cdot \text{tok/s}}{P_{\text{peak}}},
-  \qquad
-  C_{\text{tok}}=6N+12LTd,
-  \label{eq:mfu}
+    \mathrm{MFU}=\frac{C_{\text{tok}}\cdot \text{tok/s}}{P_{\text{peak}}},
+    \qquad
+    C_{\text{tok}}=6N+12LTd,
+    \label{eq:mfu}
 \end{equation}
 其中 $6N$ 为参数矩阵乘（前向 $2N$、反向 $4N$），$12LTd$ 为注意力乘加。
 本机 bf16 峰值 $P_{\text{peak}}=28.1$\,TFLOPS。推理报告每秒生成 token 数
@@ -348,19 +402,19 @@ torch 2.11.0+cu128、CUDA 12.8 上完成，计算能力 8.9，支持 bf16。
 落在计划区间 $[0.15,0.50]$ 内；峰值显存 6.16\,GB，低于 6.5\,GB 上限。
 
 \begin{table}[H]
-  \centering
-  \caption{M3 预算复核（200 步，未编译）。}\label{tab:budget}
-  \begin{tabular}{lrr}
-    \toprule
-    项目 & 实测 & 计划 \\
-    \midrule
-    step time & 3.574\,s & 3.15\,s \\
-    吞吐 & 27{,}479\,tok/s & 31{,}169\,tok/s \\
-    峰值显存 & 6.16\,GB & $<6.5$\,GB \\
-    有效算力 & $1.119\times10^{13}$\,FLOP/s & $1.27\times10^{13}$\,FLOP/s \\
-    MFU & 0.399 & 0.45 \\
-    \bottomrule
-  \end{tabular}
+    \centering
+    \caption{M3 预算复核（200 步，未编译）。}\label{tab:budget}
+    \begin{tabular}{lrr}
+        \toprule
+        项目        & 实测                           & 计划                          \\
+        \midrule
+        step time & 3.574\,s                     & 3.15\,s                     \\
+        吞吐        & 27{,}479\,tok/s              & 31{,}169\,tok/s             \\
+        峰值显存      & 6.16\,GB                     & $<6.5$\,GB                  \\
+        有效算力      & $1.119\times10^{13}$\,FLOP/s & $1.27\times10^{13}$\,FLOP/s \\
+        MFU       & 0.399                        & 0.45                        \\
+        \bottomrule
+    \end{tabular}
 \end{table}
 
 \subsection{数据与分词}
@@ -370,18 +424,18 @@ $1\%\pm0.1\%$；训练、验证 token 数与块数满足四条记账恒等式，
 通过。
 
 \begin{table}[H]
-  \centering
-  \caption{预训练数据统计。}\label{tab:data}
-  \begin{tabular}{lrr}
-    \toprule
-    项目 & 训练 & 验证 \\
-    \midrule
-    文档数 & 535{,}177 & 5{,}439 \\
-    token 数 & 986{,}746{,}776 & 9{,}955{,}930 \\
-    1024 块数 & 963{,}619 & 9{,}722 \\
-    残段 token & 920 & 602 \\
-    \bottomrule
-  \end{tabular}
+    \centering
+    \caption{预训练数据统计。}\label{tab:data}
+    \begin{tabular}{lrr}
+        \toprule
+        项目       & 训练              & 验证            \\
+        \midrule
+        文档数      & 535{,}177       & 5{,}439       \\
+        token 数  & 986{,}746{,}776 & 9{,}955{,}930 \\
+        1024 块数  & 963{,}619       & 9{,}722       \\
+        残段 token & 920             & 602           \\
+        \bottomrule
+    \end{tabular}
 \end{table}
 
 \subsection{预训练}
@@ -391,24 +445,24 @@ $1\%\pm0.1\%$；训练、验证 token 数与块数满足四条记账恒等式，
 验证损失由 3.2336 降至 2.9349\,nats/token。
 
 \begin{table}[H]
-  \centering
-  \caption{三次预训练会话。}\label{tab:sessions}
-  \begin{tabular}{lrrrr}
-    \toprule
-    会话 & 步数 & 耗时 (h) & 吞吐 (tok/s) & 验证损失 (nats) \\
-    \midrule
-    1 & 1--6{,}000 & 5.91 & 27{,}718 & 3.2336 \\
-    2 & 6{,}001--12{,}000 & 5.91 & 27{,}711 & 3.1250 \\
-    3 & 12{,}001--15{,}274 & 3.22 & 27{,}718 & 3.0132 \\
-    \bottomrule
-  \end{tabular}
+    \centering
+    \caption{三次预训练会话。}\label{tab:sessions}
+    \begin{tabular}{lrrrr}
+        \toprule
+        会话 & 步数                 & 耗时 (h) & 吞吐 (tok/s) & 验证损失 (nats) \\
+        \midrule
+        1  & 1--6{,}000         & 5.91   & 27{,}718   & 3.2336      \\
+        2  & 6{,}001--12{,}000  & 5.91   & 27{,}711   & 3.1250      \\
+        3  & 12{,}001--15{,}274 & 3.22   & 27{,}718   & 3.0132      \\
+        \bottomrule
+    \end{tabular}
 \end{table}
 
 \begin{figure}[H]
-  \centering
-  \includegraphics[width=0.78\textwidth]{loss.png}
-  \caption{预训练损失。灰点为训练损失，红线为每 2000 步的验证损失。}
-  \label{fig:loss}
+    \centering
+    \includegraphics[width=0.78\textwidth]{loss.png}
+    \caption{预训练损失。灰点为训练损失，红线为每 2000 步的验证损失。}
+    \label{fig:loss}
 \end{figure}
 
 最终验证损失 2.9349\,nats/token $=4.2342$\,bit/token，比 $H_1$ 低
@@ -423,16 +477,16 @@ $\le6.5$\,GB”的判据，因此正式训练启用编译。两条轨迹在第 5
 0.03\,ms；输出层占主导，与绑定嵌入下 $Vd$ 矩阵乘的规模一致。
 
 \begin{table}[H]
-  \centering
-  \caption{编译对照（500 步）。}\label{tab:compile}
-  \begin{tabular}{lrrrr}
-    \toprule
-    条件 & step time & 吞吐 (tok/s) & 峰值显存 & MFU \\
-    \midrule
-    eager & 3.539\,s & 27{,}753 & 6.16\,GB & 0.403 \\
-    compile & 1.942\,s & 50{,}563 & 3.93\,GB & 0.734 \\
-    \bottomrule
-  \end{tabular}
+    \centering
+    \caption{编译对照（500 步）。}\label{tab:compile}
+    \begin{tabular}{lrrrr}
+        \toprule
+        条件      & step time & 吞吐 (tok/s) & 峰值显存     & MFU   \\
+        \midrule
+        eager   & 3.539\,s  & 27{,}753   & 6.16\,GB & 0.403 \\
+        compile & 1.942\,s  & 50{,}563   & 3.93\,GB & 0.734 \\
+        \bottomrule
+    \end{tabular}
 \end{table}
 
 \subsection{分类微调}
@@ -442,35 +496,35 @@ THUCNews 取 14 类，每类 400/120/120 篇，共 5600/1680/1680，长度 512�
 128，平均 69 token。结果见表~\ref{tab:thuc} 与表~\ref{tab:senti}。
 
 \begin{table}[H]
-  \centering
-  \caption{THUCNews 14 类测试结果（3 个种子的均值 $\pm$ 标准差）。}
-  \label{tab:thuc}
-  \begin{tabular}{lrrr}
-    \toprule
-    变体 & 可训练参数 & 准确率 & macro-F1 \\
-    \midrule
-    full & 55{,}334{,}414 & $0.9381\pm0.0010$ & $0.9381\pm0.0009$ \\
-    random & 55{,}334{,}414 & $0.9026\pm0.0031$ & $0.9027\pm0.0030$ \\
-    probe & 7{,}694 & $0.6808\pm0.0054$ & $0.6802\pm0.0053$ \\
-    LoRA & 204{,}302 & $0.8907\pm0.0030$ & $0.8908\pm0.0030$ \\
-    \bottomrule
-  \end{tabular}
+    \centering
+    \caption{THUCNews 14 类测试结果（3 个种子的均值 $\pm$ 标准差）。}
+    \label{tab:thuc}
+    \begin{tabular}{lrrr}
+        \toprule
+        变体     & 可训练参数          & 准确率               & macro-F1          \\
+        \midrule
+        full   & 55{,}334{,}414 & $0.9381\pm0.0010$ & $0.9381\pm0.0009$ \\
+        random & 55{,}334{,}414 & $0.9026\pm0.0031$ & $0.9027\pm0.0030$ \\
+        probe  & 7{,}694        & $0.6808\pm0.0054$ & $0.6802\pm0.0053$ \\
+        LoRA   & 204{,}302      & $0.8907\pm0.0030$ & $0.8908\pm0.0030$ \\
+        \bottomrule
+    \end{tabular}
 \end{table}
 
 \begin{table}[H]
-  \centering
-  \caption{ChnSentiCorp 二分类测试结果（3 个种子的均值 $\pm$ 标准差）。}
-  \label{tab:senti}
-  \begin{tabular}{lrrr}
-    \toprule
-    变体 & 可训练参数 & 准确率 & macro-F1 \\
-    \midrule
-    full & 55{,}328{,}258 & $0.9150\pm0.0071$ & $0.9150\pm0.0071$ \\
-    random & 55{,}328{,}258 & $0.8624\pm0.0059$ & $0.8623\pm0.0059$ \\
-    probe & 1{,}538 & $0.7341\pm0.0037$ & $0.7340\pm0.0036$ \\
-    LoRA & 198{,}146 & $0.8680\pm0.0039$ & $0.8680\pm0.0039$ \\
-    \bottomrule
-  \end{tabular}
+    \centering
+    \caption{ChnSentiCorp 二分类测试结果（3 个种子的均值 $\pm$ 标准差）。}
+    \label{tab:senti}
+    \begin{tabular}{lrrr}
+        \toprule
+        变体     & 可训练参数          & 准确率               & macro-F1          \\
+        \midrule
+        full   & 55{,}328{,}258 & $0.9150\pm0.0071$ & $0.9150\pm0.0071$ \\
+        random & 55{,}328{,}258 & $0.8624\pm0.0059$ & $0.8623\pm0.0059$ \\
+        probe  & 1{,}538        & $0.7341\pm0.0037$ & $0.7340\pm0.0036$ \\
+        LoRA   & 198{,}146      & $0.8680\pm0.0039$ & $0.8680\pm0.0039$ \\
+        \bottomrule
+    \end{tabular}
 \end{table}
 
 两个任务上全参与随机初始化基线的差距分别为 0.0354 与 0.0527，均大于两者
@@ -482,10 +536,10 @@ THUCNews 取 14 类，每类 400/120/120 篇，共 5600/1680/1680，长度 512�
 说明后两类的判别更多依赖表层词面。
 
 \begin{figure}[H]
-  \centering
-  \includegraphics[width=\textwidth]{per_class_f1.png}
-  \caption{THUCNews 逐类 F1（3 个种子平均），比较全参微调与随机初始化。}
-  \label{fig:perclass}
+    \centering
+    \includegraphics[width=\textwidth]{per_class_f1.png}
+    \caption{THUCNews 逐类 F1（3 个种子平均），比较全参微调与随机初始化。}
+    \label{fig:perclass}
 \end{figure}
 
 \subsection{推理基准}
@@ -498,26 +552,26 @@ THUCNews 取 14 类，每类 400/120/120 篇，共 5600/1680/1680，长度 512�
 从 1.18 升到 4.94。
 
 \begin{table}[H]
-  \centering
-  \caption{解码吞吐随 prompt 长度的变化（生成 32 token）。}\label{tab:kv}
-  \begin{tabular}{rrrr}
-    \toprule
-    prompt token & KV cache (tok/s) & 整段重算 (tok/s) & 加速比 \\
-    \midrule
-    128 & 228.4 & 194.4 & 1.18 \\
-    256 & 229.3 & 125.2 & 1.83 \\
-    512 & 221.0 & 70.3 & 3.14 \\
-    768 & 209.6 & 49.0 & 4.28 \\
-    960 & 193.6 & 39.2 & 4.94 \\
-    \bottomrule
-  \end{tabular}
+    \centering
+    \caption{解码吞吐随 prompt 长度的变化（生成 32 token）。}\label{tab:kv}
+    \begin{tabular}{rrrr}
+        \toprule
+        prompt token & KV cache (tok/s) & 整段重算 (tok/s) & 加速比  \\
+        \midrule
+        128          & 228.4            & 194.4        & 1.18 \\
+        256          & 229.3            & 125.2        & 1.83 \\
+        512          & 221.0            & 70.3         & 3.14 \\
+        768          & 209.6            & 49.0         & 4.28 \\
+        960          & 193.6            & 39.2         & 4.94 \\
+        \bottomrule
+    \end{tabular}
 \end{table}
 
 \begin{figure}[H]
-  \centering
-  \includegraphics[width=0.8\textwidth]{throughput.png}
-  \caption{解码吞吐随上下文长度的变化；绿色虚线为加速比（右轴）。}
-  \label{fig:throughput}
+    \centering
+    \includegraphics[width=0.8\textwidth]{throughput.png}
+    \caption{解码吞吐随上下文长度的变化；绿色虚线为加速比（右轴）。}
+    \label{fig:throughput}
 \end{figure}
 
 等价性由 6 项测试保证：首次前向与普通前向一致、逐 token 增量与整段重算的
@@ -532,29 +586,29 @@ THUCNews 取 14 类，每类 400/120/120 篇，共 5600/1680/1680，长度 512�
 0.004 量级的 LayerNorm 差异不构成结论。
 
 \begin{table}[H]
-  \centering
-  \caption{120 步同预算架构消融（验证损失，nats/token）。}
-  \label{tab:ablation}
-  \begin{tabular}{lrrrr}
-    \toprule
-    变体 & 参数量 & seed 1 & seed 2 & 相对基线 \\
-    \midrule
-    baseline & 55{,}326{,}720 & 6.5618 & 6.5633 & 0 \\
-    post\_ln & 55{,}326{,}720 & 8.2214 & -- & +1.6596 \\
-    layernorm & 55{,}339{,}008 & 6.5656 & -- & +0.0038 \\
-    no\_rope & 55{,}326{,}720 & 6.6875 & -- & +0.1257 \\
-    no\_qk\_norm & 55{,}325{,}184 & 6.6091 & -- & +0.0473 \\
-    gelu & 54{,}540{,}288 & 6.3699 & 6.4057 & $-0.1919$ \\
-    untied & 72{,}103{,}936 & 6.3966 & -- & $-0.1652$ \\
-    \bottomrule
-  \end{tabular}
+    \centering
+    \caption{120 步同预算架构消融（验证损失，nats/token）。}
+    \label{tab:ablation}
+    \begin{tabular}{lrrrr}
+        \toprule
+        变体           & 参数量            & seed 1 & seed 2 & 相对基线      \\
+        \midrule
+        baseline     & 55{,}326{,}720 & 6.5618 & 6.5633 & 0         \\
+        post\_ln     & 55{,}326{,}720 & 8.2214 & --     & +1.6596   \\
+        layernorm    & 55{,}339{,}008 & 6.5656 & --     & +0.0038   \\
+        no\_rope     & 55{,}326{,}720 & 6.6875 & --     & +0.1257   \\
+        no\_qk\_norm & 55{,}325{,}184 & 6.6091 & --     & +0.0473   \\
+        gelu         & 54{,}540{,}288 & 6.3699 & 6.4057 & $-0.1919$ \\
+        untied       & 72{,}103{,}936 & 6.3966 & --     & $-0.1652$ \\
+        \bottomrule
+    \end{tabular}
 \end{table}
 
 \begin{figure}[H]
-  \centering
-  \includegraphics[width=0.82\textwidth]{ablation.png}
-  \caption{架构消融相对基线的验证损失差；黑点为第二种子。}
-  \label{fig:ablation}
+    \centering
+    \includegraphics[width=0.82\textwidth]{ablation.png}
+    \caption{架构消融相对基线的验证损失差；黑点为第二种子。}
+    \label{fig:ablation}
 \end{figure}
 
 判读如下。(1) Post-LN 劣化 1.66，残差直通的 Pre-LN 在本配方下是必要的。
@@ -575,17 +629,17 @@ THUCNews 取 14 类，每类 400/120/120 篇，共 5600/1680/1680，长度 512�
 “分数只依赖相对位置”。
 
 \begin{figure}[H]
-  \centering
-  \includegraphics[width=\textwidth]{attention_layers.png}
-  \caption{12 层头平均注意力（最终检查点，32 token 输入）。}
-  \label{fig:layers}
+    \centering
+    \includegraphics[width=\textwidth]{attention_layers.png}
+    \caption{12 层头平均注意力（最终检查点，32 token 输入）。}
+    \label{fig:layers}
 \end{figure}
 
 \begin{figure}[H]
-  \centering
-  \includegraphics[width=0.92\textwidth]{rope.png}
-  \caption{RoPE 相似度矩阵（左）与按相对位置平移的剖线（右）。}
-  \label{fig:rope}
+    \centering
+    \includegraphics[width=0.92\textwidth]{rope.png}
+    \caption{RoPE 相似度矩阵（左）与按相对位置平移的剖线（右）。}
+    \label{fig:rope}
 \end{figure}
 
 图~\ref{fig:confusion} 为 THUCNews 测试集混淆矩阵。对角线占主导，错误主要
@@ -593,10 +647,10 @@ THUCNews 取 14 类，每类 400/120/120 篇，共 5600/1680/1680，长度 512�
 构成错误分析素材，说明剩余误差集中在领域边界而非随机分布。
 
 \begin{figure}[H]
-  \centering
-  \includegraphics[width=0.72\textwidth]{confusion.png}
-  \caption{THUCNews 混淆矩阵（seed 0，测试集 1680 篇）。}
-  \label{fig:confusion}
+    \centering
+    \includegraphics[width=0.72\textwidth]{confusion.png}
+    \caption{THUCNews 混淆矩阵（seed 0，测试集 1680 篇）。}
+    \label{fig:confusion}
 \end{figure}
 
 \subsection{讨论}
@@ -619,18 +673,18 @@ GELU 优势与解绑嵌入优势都不能脱离参数量与步数解释；这类
 微调与推理优化，得到以下结论。
 
 \begin{enumerate}[label=(\arabic*)]
-  \item 在 1.50\,B token 上，55\,M 参数模型的验证损失为 2.9349\,nats/token
-        （4.2342\,bit/token），比语料一阶熵低 7.5721\,bit/token；8\,GB
-        显存与约 15 小时预算足以完成该规模的有效训练。
-  \item Pre-LN、RoPE 与 QK-Norm 在本配方下均有可测贡献：Post-LN 使 120 步
-        验证损失劣化 1.66，去 RoPE 与去 QK-Norm 分别劣化 0.126 与 0.047。
-  \item 预训练表示的迁移收益可测但有限：THUCNews 与 ChnSentiCorp 上全参
-        微调比随机初始化高 0.0354 与 0.0527，而随机基线本身已超过 0.86。
-  \item KV cache 把 600 token 上下文的解码吞吐从 65.4 提升到
-        220.6\,tok/s，960 token 时加速 4.94 倍；缓存路径的吞吐不随上下文
-        显著下降，与复杂度分析一致。
-  \item 短预算消融只能回答早期收敛速度，不能替代长程结构选择；GELU 与
-        解绑嵌入的表面优势均混入参数量变化，未作为改型依据。
+    \item 在 1.50\,B token 上，55\,M 参数模型的验证损失为 2.9349\,nats/token
+          （4.2342\,bit/token），比语料一阶熵低 7.5721\,bit/token；8\,GB
+          显存与约 15 小时预算足以完成该规模的有效训练。
+    \item Pre-LN、RoPE 与 QK-Norm 在本配方下均有可测贡献：Post-LN 使 120 步
+          验证损失劣化 1.66，去 RoPE 与去 QK-Norm 分别劣化 0.126 与 0.047。
+    \item 预训练表示的迁移收益可测但有限：THUCNews 与 ChnSentiCorp 上全参
+          微调比随机初始化高 0.0354 与 0.0527，而随机基线本身已超过 0.86。
+    \item KV cache 把 600 token 上下文的解码吞吐从 65.4 提升到
+          220.6\,tok/s，960 token 时加速 4.94 倍；缓存路径的吞吐不随上下文
+          显著下降，与复杂度分析一致。
+    \item 短预算消融只能回答早期收敛速度，不能替代长程结构选择；GELU 与
+          解绑嵌入的表面优势均混入参数量变化，未作为改型依据。
 \end{enumerate}
 
 %=====================================================================
@@ -649,16 +703,16 @@ SwiGLU 与绑定嵌入实现，参数量由闭式公式与代码双路核对；�
 \subsection{局限}
 
 \begin{enumerate}[label=(\arabic*)]
-  \item 模型规模与数据规模仍小。55\,M 参数、1.5\,B token 只能支持局部连贯的
-        生成，开放域质量与知识覆盖不足以与更大模型比较。
-  \item 分类任务偏容易。两个数据集的随机初始化基线均超过 0.86，迁移结论的
-        强度有限；THUCNews 使用 14 类变体，与常见 10 类划分不同。
-  \item 消融预算短。120 步实验只反映早期收敛，GELU 与解绑嵌入的参数量变化
-        未分离；未做多种子、长步数的结构对照。
-  \item 推理只支持单 token 增量与 1024 上下文。一次送入多 token 需要显式
-        三角掩码；未验证长度外推与滑动窗口。
-  \item 未使用分布式训练、量化或投机解码。这些方向超出单卡 8\,GB 与本文
-        的验证范围。
+    \item 模型规模与数据规模仍小。55\,M 参数、1.5\,B token 只能支持局部连贯的
+          生成，开放域质量与知识覆盖不足以与更大模型比较。
+    \item 分类任务偏容易。两个数据集的随机初始化基线均超过 0.86，迁移结论的
+          强度有限；THUCNews 使用 14 类变体，与常见 10 类划分不同。
+    \item 消融预算短。120 步实验只反映早期收敛，GELU 与解绑嵌入的参数量变化
+          未分离；未做多种子、长步数的结构对照。
+    \item 推理只支持单 token 增量与 1024 上下文。一次送入多 token 需要显式
+          三角掩码；未验证长度外推与滑动窗口。
+    \item 未使用分布式训练、量化或投机解码。这些方向超出单卡 8\,GB 与本文
+          的验证范围。
 \end{enumerate}
 
 \subsection{后续工作}
@@ -670,90 +724,101 @@ SwiGLU 与绑定嵌入实现，参数量由闭式公式与代码双路核对；�
 记录已公开，可作为上述工作的基线。
 
 %=====================================================================
+\section*{代码与模型可用性}\label{sec:availability}
+\addcontentsline{toc}{section}{代码与模型可用性}
+
+本项目的代码、配置、测试、绘图与实验日志以 Apache-2.0 许可公开于
+文献~\cite{nanolmrepo}：\url{https://github.com/HoseaChern/nanoLM-55M}。
+最终权重（step 15{,}274）、分词器与模型卡以同一许可公开于
+文献~\cite{nanolmmodel}：\url{https://huggingface.co/HoseaChern/nanoLM-55M}。
+权重为 fp32，绑定嵌入只保存一份，加载方式见模型卡。引用信息见仓库根目录的
+\texttt{CITATION.cff}。访问日期 2026-11-28。
+
+%=====================================================================
 \begin{thebibliography}{99}
 
-\bibitem{nanolmrepo}
-HoseaChern. nanoLM-55M: A 55M-Parameter Chinese GPT Trained from Scratch on a
-Single 8\,GB GPU. GitHub repository, 2026.
-\url{https://github.com/HoseaChern/nanoLM-55M}. Accessed 2026-11-27.
+    \bibitem{nanolmrepo}
+    HoseaChern. nanoLM-55M: A 55M-Parameter Chinese GPT Trained from Scratch on a
+    Single 8\,GB GPU. GitHub repository, 2026.
+    \url{https://github.com/HoseaChern/nanoLM-55M}. Accessed 2026-11-28.
 
-\bibitem{nanolmmodel}
-HoseaChern. nanoLM-55M. Hugging Face model repository, 2026.
-\url{https://huggingface.co/HoseaChern/nanoLM-55M}. Accessed 2026-11-27.
+    \bibitem{nanolmmodel}
+    HoseaChern. nanoLM-55M. Hugging Face model repository, 2026.
+    \url{https://huggingface.co/HoseaChern/nanoLM-55M}. Accessed 2026-11-28.
 
-\bibitem{radford2019gpt2}
-Radford A, Wu J, Child R, et al. Language Models are Unsupervised Multitask
-Learners. OpenAI Technical Report, 2019.
+    \bibitem{radford2019gpt2}
+    Radford A, Wu J, Child R, et al. Language Models are Unsupervised Multitask
+    Learners. OpenAI Technical Report, 2019.
 
-\bibitem{brown2020gpt3}
-Brown T B, Mann B, Ryder N, et al. Language Models are Few-Shot Learners.
-\emph{Advances in Neural Information Processing Systems}, 2020.
+    \bibitem{brown2020gpt3}
+    Brown T B, Mann B, Ryder N, et al. Language Models are Few-Shot Learners.
+    \emph{Advances in Neural Information Processing Systems}, 2020.
 
-\bibitem{hoffmann2022chinchilla}
-Hoffmann J, Borgeaud S, Mensch A, et al. Training Compute-Optimal Large
-Language Models. \emph{arXiv:2203.15556}, 2022.
+    \bibitem{hoffmann2022chinchilla}
+    Hoffmann J, Borgeaud S, Mensch A, et al. Training Compute-Optimal Large
+    Language Models. \emph{arXiv:2203.15556}, 2022.
 
-\bibitem{vaswani2017attention}
-Vaswani A, Shazeer N, Parmar N, et al. Attention Is All You Need.
-\emph{Advances in Neural Information Processing Systems}, 2017.
+    \bibitem{vaswani2017attention}
+    Vaswani A, Shazeer N, Parmar N, et al. Attention Is All You Need.
+    \emph{Advances in Neural Information Processing Systems}, 2017.
 
-\bibitem{karpathy2022nanogpt}
-Karpathy A. nanoGPT: The Simplest, Fastest Repository for Training
-Medium-Sized GPTs. GitHub, 2022.
+    \bibitem{karpathy2022nanogpt}
+    Karpathy A. nanoGPT: The Simplest, Fastest Repository for Training
+    Medium-Sized GPTs. GitHub, 2022.
 
-\bibitem{tinybrain}
-logitcai. tinybrain: A Chinese-First Small Language Model Built from Scratch.
-GitHub, 2026.
+    \bibitem{tinybrain}
+    logitcai. tinybrain: A Chinese-First Small Language Model Built from Scratch.
+    GitHub, 2026.
 
-\bibitem{tinybraindata}
-tinybrain dataset. ModelScope, 2026.
+    \bibitem{tinybraindata}
+    tinybrain dataset. ModelScope, 2026.
 
-\bibitem{xiong2020preln}
-Xiong R, Yang Y, He D, et al. On Layer Normalization in the Transformer
-Architecture. \emph{International Conference on Machine Learning}, 2020.
+    \bibitem{xiong2020preln}
+    Xiong R, Yang Y, He D, et al. On Layer Normalization in the Transformer
+    Architecture. \emph{International Conference on Machine Learning}, 2020.
 
-\bibitem{zhang2019rmsnorm}
-Zhang B, Sennrich R. Root Mean Square Layer Normalization.
-\emph{Advances in Neural Information Processing Systems}, 2019.
+    \bibitem{zhang2019rmsnorm}
+    Zhang B, Sennrich R. Root Mean Square Layer Normalization.
+    \emph{Advances in Neural Information Processing Systems}, 2019.
 
-\bibitem{su2024rope}
-Su J, Lu Y, Pan S, et al. RoFormer: Enhanced Transformer with Rotary Position
-Embedding. \emph{Neurocomputing}, 2024.
+    \bibitem{su2024rope}
+    Su J, Lu Y, Pan S, et al. RoFormer: Enhanced Transformer with Rotary Position
+    Embedding. \emph{Neurocomputing}, 2024.
 
-\bibitem{henry2020qknorm}
-Henry A, Dachapally P R, Pawar S, et al. Query-Key Normalization for
-Transformers. \emph{Findings of EMNLP}, 2020.
+    \bibitem{henry2020qknorm}
+    Henry A, Dachapally P R, Pawar S, et al. Query-Key Normalization for
+    Transformers. \emph{Findings of EMNLP}, 2020.
 
-\bibitem{dehghani2023vit22b}
-Dehghani M, Djolonga J, Mustafa B, et al. Scaling Vision Transformers to
-22 Billion Parameters. \emph{International Conference on Machine Learning},
-2023.
+    \bibitem{dehghani2023vit22b}
+    Dehghani M, Djolonga J, Mustafa B, et al. Scaling Vision Transformers to
+    22 Billion Parameters. \emph{International Conference on Machine Learning},
+    2023.
 
-\bibitem{shazeer2020glu}
-Shazeer N. GLU Variants Improve Transformer. \emph{arXiv:2002.05202}, 2020.
+    \bibitem{shazeer2020glu}
+    Shazeer N. GLU Variants Improve Transformer. \emph{arXiv:2002.05202}, 2020.
 
-\bibitem{hu2021lora}
-Hu E J, Shen Y, Wallis P, et al. LoRA: Low-Rank Adaptation of Large Language
-Models. \emph{International Conference on Learning Representations}, 2022.
+    \bibitem{hu2021lora}
+    Hu E J, Shen Y, Wallis P, et al. LoRA: Low-Rank Adaptation of Large Language
+    Models. \emph{International Conference on Learning Representations}, 2022.
 
-\bibitem{loshchilov2019adamw}
-Loshchilov I, Hutter F. Decoupled Weight Decay Regularization.
-\emph{International Conference on Learning Representations}, 2019.
+    \bibitem{loshchilov2019adamw}
+    Loshchilov I, Hutter F. Decoupled Weight Decay Regularization.
+    \emph{International Conference on Learning Representations}, 2019.
 
-\bibitem{minicpm}
-Hu S, Tu Y, Han X, et al. MiniCPM: Unveiling the Potential of Small Language
-Models with Scalable Training Strategies. \emph{arXiv:2404.06395}, 2024.
+    \bibitem{minicpm}
+    Hu S, Tu Y, Han X, et al. MiniCPM: Unveiling the Potential of Small Language
+    Models with Scalable Training Strategies. \emph{arXiv:2404.06395}, 2024.
 
-\bibitem{wsd}
-Wen K, Li Z, Wang J, et al. Understanding Warmup-Stable-Decay Learning Rates:
-A River Valley Loss Landscape Perspective. \emph{arXiv:2410.05192}, 2024.
+    \bibitem{wsd}
+    Wen K, Li Z, Wang J, et al. Understanding Warmup-Stable-Decay Learning Rates:
+    A River Valley Loss Landscape Perspective. \emph{arXiv:2410.05192}, 2024.
 
-\bibitem{vertex}
-VertexResearch. Vertex-0.6-35M-Base. Hugging Face, 2026.
+    \bibitem{vertex}
+    VertexResearch. Vertex-0.6-35M-Base. Hugging Face, 2026.
 
-\bibitem{pytorch_sdpa}
-PyTorch. torch.nn.functional.scaled\_dot\_product\_attention. PyTorch
-Documentation, 2025.
+    \bibitem{pytorch_sdpa}
+    PyTorch. torch.nn.functional.scaled\_dot\_product\_attention. PyTorch
+    Documentation, 2025.
 
 \end{thebibliography}
 

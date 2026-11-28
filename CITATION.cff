@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this code or the model weights, please cite this repository."
+title: "nanoLM-55M: A 55M-Parameter Chinese GPT Trained from Scratch on a Single 8 GB GPU"
+abstract: >-
+  An educational reproduction project that implements, pretrains, fine-tunes,
+  and serves a 55M-parameter decoder-only Chinese language model on one 8 GB
+  consumer GPU. The repository includes code, tests, raw experiment logs, and a
+  full report.
+authors:
+  - name: HoseaChern
+version: 1.0.0
+date-released: 2026-11-28
+license: Apache-2.0
+repository-code: "https://github.com/HoseaChern/nanoLM-55M"
+url: "https://github.com/HoseaChern/nanoLM-55M"
+keywords:
+  - language-model
+  - from-scratch
+  - chinese-nlp
+  - reproduction

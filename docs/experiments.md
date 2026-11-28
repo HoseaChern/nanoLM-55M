@@ -1,6 +1,7 @@
 # 实验记录
 
-M0–M6 于 2026-11-19 至 2026-11-22 完成, 冻结在 tag `m6-complete`
+这是一份学习性复现项目的实验记录. M0–M6 于 2026-11-19 至 2026-11-22 完成,
+冻结在 tag `m6-complete`
 (`b0a0612`); M7–M9 于 2026-11-27 追加. 本文按里程碑记录实测值、判据与
 偏差; 命令见 [reproduction.md](reproduction.md), 设计见
 [design.md](design.md). 全部原始记录按阶段存放于 `experiments/logs/mN/`.

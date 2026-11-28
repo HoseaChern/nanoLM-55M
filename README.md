@@ -1,13 +1,23 @@
-# 55 M 参数 GPT: 从零实现、预训练与微调
+# 55 M 参数中文 GPT: 从零实现与学习性复现
 
-在单张 RTX 4060 Laptop(8 GB)上, 以 PyTorch 从零实现一个 55,326,720 参数的
-Decoder-only 语言模型, 完成 1.50 B token 预训练、生成样例与两个中文分类任务
-的微调对照. M0–M6 于 2026-11-22 完成并冻结在 tag `m6-complete`;
-M7–M9(推理、消融与可视化)于 2026-11-27 追加.
+## 项目定位
 
-代码: <https://github.com/HoseaChern/nanoLM-55M> ·
-权重: <https://huggingface.co/HoseaChern/nanoLM-55M> ·
-报告: [docs/report/report.pdf](docs/report/report.pdf)
+这是一个学习性复现项目. 目的不是提出新的模型结构或刷新指标, 而是在可承担的
+资源内走通从零训练中文 GPT 的完整流程, 并核对每一个设计选择.
+
+- 资源: 一张 RTX 4060 Laptop(8 GB)、约 15 小时训练时间、一份 0.99 B token
+  的公开中文语料, 无额外算力与人工标注.
+- 工作: 在单卡上实现并训练 55,326,720 参数的 Decoder-only 模型, 完成
+  1.50 B token 预训练、断点续训、两个中文分类任务的微调对照、KV cache 推理
+  与结构消融.
+- 产出: 可复现的代码与配置、按里程碑归档的原始日志、75 项单元测试、8 张由
+  检查点直接生成的图, 以及一份总报告.
+
+代码、权重与报告分别发布于
+[GitHub](https://github.com/HoseaChern/nanoLM-55M)、
+[Hugging Face](https://huggingface.co/HoseaChern/nanoLM-55M) 与
+[report.pdf](docs/report/report.pdf), 均以 Apache-2.0 许可公开. 引用信息见
+[CITATION.cff](CITATION.cff).
 
 ## 关键结果
 

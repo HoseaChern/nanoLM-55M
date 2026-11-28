@@ -1,7 +1,9 @@
 # 文档入口
 
-本目录记录一个已完成项目的设计、复现步骤与实验记录. 所有命令以仓库根目录
-为工作目录, 并以 `uv run` 使用仓库环境.
+本仓库是一个学习性复现项目: 在单张 8 GB 显卡与约 15 小时内走通中文 GPT 的
+完整流程, 目的不是提出新结构, 而是让每个数值都能由公式、代码与日志复算.
+本目录记录其设计、复现步骤与实验记录. 所有命令以仓库根目录为工作目录, 并以
+`uv run` 使用仓库环境.
 
 ## 阅读路径
 
@@ -13,7 +15,7 @@
 | 排查环境或运行故障 | [troubleshooting.md](troubleshooting.md) |
 | 查文献 | [references.md](references.md) |
 | 阅读总报告 | [report/report.pdf](report/report.pdf) |
-| 下载最终权重 | <https://huggingface.co/HoseaChern/nanoLM-55M> |
+| 下载最终权重 | [Hugging Face](https://huggingface.co/HoseaChern/nanoLM-55M) |
 
 依赖关系为 `design → reproduction → experiments`; `troubleshooting` 与
 `references` 可随时查阅.
@@ -106,3 +108,4 @@
 | `docs/report/report.tex` | 总报告源文件(xelatex) |
 | `docs/report/report.pdf` | 总报告编译产物 |
 | `docs/hf_model_card.md` | Hugging Face 模型卡源文件 |
+| `CITATION.cff` | 仓库引用元数据(GitHub 引用按钮) |

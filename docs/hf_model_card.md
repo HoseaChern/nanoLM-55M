@@ -17,13 +17,16 @@ metrics:
 
 # nanoLM-55M
 
-A 55,326,720-parameter decoder-only Chinese language model trained from scratch
-on a single RTX 4060 Laptop (8 GB). This repository contains the final
-pretrained weights after 1.50 B tokens (step 15,274).
+This is an educational reproduction project: a 55,326,720-parameter
+decoder-only Chinese language model trained from scratch on a single RTX 4060
+Laptop (8 GB). The goal is to understand and verify the full pipeline under a
+realistic budget, not to propose a new architecture. This repository contains
+the final pretrained weights after 1.50 B tokens (step 15,274).
 
-- Code: <https://github.com/HoseaChern/nanoLM-55M>
-- Model: <https://huggingface.co/HoseaChern/nanoLM-55M>
-- Report: <https://github.com/HoseaChern/nanoLM-55M/blob/main/docs/report/report.pdf>
+The implementation, experiment logs, and report are kept in the
+[GitHub repository](https://github.com/HoseaChern/nanoLM-55M); the report is
+also available as
+[report.pdf](https://github.com/HoseaChern/nanoLM-55M/blob/main/docs/report/report.pdf).
 
 ## Model description
 
@@ -139,5 +142,6 @@ If you use the code or weights, please cite both artifacts:
 
 ## License
 
-Apache-2.0. The pretraining corpus (tinybrain dataset) and the downstream
-classification datasets retain their original licenses.
+Apache-2.0, Copyright 2026 HoseaChern. The pretraining corpus (tinybrain
+dataset) and the downstream classification datasets retain their original
+licenses.

@@ -1,15 +1,24 @@
-# A 55 M Parameter GPT: From Scratch, Pretraining, and Fine-Tuning
+# A 55 M Chinese GPT: From-Scratch Implementation and Educational Reproduction
 
-A from-scratch PyTorch implementation of a 55,326,720-parameter decoder-only
-language model, trained on a single RTX 4060 Laptop GPU (8 GB). The project
-covers 1.50 B tokens of pretraining, generation samples, and fine-tuning on two
-Chinese classification tasks. Implementation and experiments were completed on
-2026-11-22 and frozen at tag `m6-complete`; M7–M9 (inference,
-ablation, visualization) were added on 2026-11-27.
+## Scope
 
-Code: <https://github.com/HoseaChern/nanoLM-55M> ·
-Weights: <https://huggingface.co/HoseaChern/nanoLM-55M> ·
-Report: [docs/report/report.pdf](docs/report/report.pdf)
+This is an educational reproduction project. Its purpose is not to propose a
+new architecture or to reach state-of-the-art numbers, but to carry out the
+complete pipeline of training a Chinese GPT from scratch within a realistic
+budget and to check every design choice against measurements.
+
+- Resources: one RTX 4060 Laptop GPU (8 GB), about 15 hours of training, a
+  public 0.99 B-token Chinese corpus, and no extra compute or annotation.
+- Work: a 55,326,720-parameter decoder-only model trained on 1.50 B tokens,
+  with resumable training, fine-tuning on two Chinese classification tasks,
+  KV-cache inference, and architecture ablations.
+- Artifacts: reproducible code and configs, per-milestone raw logs, 75 unit
+  tests, eight figures generated from checkpoints, and a full report.
+
+Code, weights, and the report are published on
+[GitHub](https://github.com/HoseaChern/nanoLM-55M),
+[Hugging Face](https://huggingface.co/HoseaChern/nanoLM-55M), and
+[report.pdf](docs/report/report.pdf) under Apache-2.0.
 
 ## Key results
 
