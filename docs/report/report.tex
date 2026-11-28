@@ -220,9 +220,11 @@ $d_h=64$，中间维 $d_{ff}=1408$，上下文长度 1024，词表 32768，嵌�
         \draw[->, rounded corners=3pt] (emb.east) -- ++(8mm,0) |- (add1.east);
         \draw[->, rounded corners=3pt] (add1.east) -- ++(8mm,0) |- (add2.east);
 
-        % 左侧大括号标注重复次数
+        % 左侧大括号标注重复次数; 两端取同一 x 坐标, 避免因节点宽度不同而倾斜
+        \coordinate (braceTop) at ([xshift=-4mm]norm1.north west);
+        \coordinate (braceBottom) at (braceTop |- add2.south);
         \draw[decorate, decoration={brace, amplitude=4pt, mirror}, thick]
-        ([xshift=-4mm]norm1.north west) -- ([xshift=-4mm]add2.south west)
+        (braceTop) -- (braceBottom)
         node[midway, left=5pt, align=center, font=\footnotesize]
         {$\times 12$\\层};
     \end{tikzpicture}
