@@ -22,15 +22,15 @@ Code, weights, and the report are published on
 
 ## Key results
 
-| Item | Result |
-| --- | --- |
-| Parameters | 55,326,720 (d=512, 12 layers, 8 heads, context 1024, vocab 32768) |
-| Pretraining | 1.50 B tokens, 15,274 steps, 15.04 h, 27.7 K tok/s |
-| Validation loss | 2.9349 nats/token = 4.2342 bit/token (corpus $H_1$ = 11.8063) |
-| Compilation speedup | 1.82x throughput, peak memory 6.16 → 3.93 GB |
-| Inference cache | 3.37x with KV cache (600-token context) |
-| THUCNews (14 classes) | full fine-tuning macro-F1 0.9381 ± 0.0009 |
-| ChnSentiCorp (2 classes) | full fine-tuning macro-F1 0.9150 ± 0.0071 |
+| Item                     | Result                                                            |
+| ------------------------ | ----------------------------------------------------------------- |
+| Parameters               | 55,326,720 (d=512, 12 layers, 8 heads, context 1024, vocab 32768) |
+| Pretraining              | 1.50 B tokens, 15,274 steps, 15.04 h, 27.7 K tok/s                |
+| Validation loss          | 2.9349 nats/token = 4.2342 bit/token (corpus $H_1$ = 11.8063)     |
+| Compilation speedup      | 1.82x throughput, peak memory 6.16 → 3.93 GB                      |
+| Inference cache          | 3.37x with KV cache (600-token context)                           |
+| THUCNews (14 classes)    | full fine-tuning macro-F1 0.9381 ± 0.0009                         |
+| ChnSentiCorp (2 classes) | full fine-tuning macro-F1 0.9150 ± 0.0071                         |
 
 ## Five-minute check
 
@@ -48,11 +48,11 @@ baseline 33,924,224 both reproduce; 75 tests pass. The full pipeline is in
 
 ## Environment
 
-| Item | Value |
-| --- | --- |
-| GPU | NVIDIA GeForce RTX 4060 Laptop, 7.66 GiB visible |
-| Software | Python 3.12, torch 2.11.0+cu128, CUDA 12.8 |
-| Project | Standalone uv project; runtime dependencies are in `pyproject.toml` |
+| Item     | Value                                                               |
+| -------- | ------------------------------------------------------------------- |
+| GPU      | NVIDIA GeForce RTX 4060 Laptop, 7.66 GiB visible                    |
+| Software | Python 3.12, torch 2.11.0+cu128, CUDA 12.8                          |
+| Project  | Standalone uv project; runtime dependencies are in `pyproject.toml` |
 
 ## Layout
 
@@ -72,24 +72,24 @@ nanoLM-55M/
 
 ## Documentation
 
-| Document | Content |
-| --- | --- |
-| [docs/index.md](docs/index.md) | Reading guide and document dependencies |
-| [docs/design.md](docs/design.md) | Assumptions, formulas, architecture, training design |
-| [docs/reproduction.md](docs/reproduction.md) | Stage-by-stage commands and acceptance |
-| [docs/experiments.md](docs/experiments.md) | Measured M0–M9 records and criteria |
-| [docs/report/report.pdf](docs/report/report.pdf) | Full report (PDF) |
-| [docs/troubleshooting.md](docs/troubleshooting.md) | Environment and runtime issues |
-| [docs/references.md](docs/references.md) | References |
-| [README.md](README.md) | Chinese version of this file |
+| Document                                           | Content                                              |
+| -------------------------------------------------- | ---------------------------------------------------- |
+| [docs/index.md](docs/index.md)                     | Reading guide and document dependencies              |
+| [docs/design.md](docs/design.md)                   | Assumptions, formulas, architecture, training design |
+| [docs/reproduction.md](docs/reproduction.md)       | Stage-by-stage commands and acceptance               |
+| [docs/experiments.md](docs/experiments.md)         | Measured M0–M9 records and criteria                  |
+| [docs/report/report.pdf](docs/report/report.pdf)   | Full report (PDF)                                    |
+| [docs/troubleshooting.md](docs/troubleshooting.md) | Environment and runtime issues                       |
+| [docs/references.md](docs/references.md)           | References                                           |
+| [README.md](README.md)                             | Chinese version of this file                         |
 
 ## Data and licenses
 
-| Data | Use | Source |
-| --- | --- | --- |
-| tinybrain dataset nano (0.99 B tokens) | pretraining | ModelScope `caiwangzsnm/tinybrain-dataset` |
-| THUCNews | 14-class news topic fine-tuning | Hugging Face `SirlyDreamer/THUCNews` |
-| ChnSentiCorp | binary sentiment fine-tuning | Hugging Face `lansinuote/ChnSentiCorp` |
+| Data                                   | Use                             | Source                                     |
+| -------------------------------------- | ------------------------------- | ------------------------------------------ |
+| tinybrain dataset nano (0.99 B tokens) | pretraining                     | ModelScope `caiwangzsnm/tinybrain-dataset` |
+| THUCNews                               | 14-class news topic fine-tuning | Hugging Face `SirlyDreamer/THUCNews`       |
+| ChnSentiCorp                           | binary sentiment fine-tuning    | Hugging Face `lansinuote/ChnSentiCorp`     |
 
 Data and checkpoints are not versioned. The final pretraining checkpoint is
 `out/ckpt_0015274.pt` (885 MB) and can be regenerated.
